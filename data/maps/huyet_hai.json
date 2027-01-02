@@ -1,0 +1,48 @@
+{
+  "id": "huyet_hai",
+  "name": "Huyết Hải Ma Vực",
+  "subtitle": "Cửu U Huyết Trì",
+  "worldSize": 48,
+  "halfSize": 24,
+  "chunkSize": 24,
+  "groundColor": "#542d2d",
+  "waterColor": "#9c2222",
+  "mountainColor": "#3b1a1a",
+  "pathColor": "#754646",
+  "playerSpawn": { "x": 0, "z": 6 },
+  "npc": {
+    "id": "npc_truong_lao",
+    "name": "Huyết Sát Tán Tu",
+    "title": "Truyền Công",
+    "x": 3.0,
+    "z": 3.0
+  },
+  "pond": {
+    "centerX": 9.5,
+    "centerZ": -5.5,
+    "radiusX": 5.0,
+    "radiusZ": 4.0
+  },
+  "bridge": {
+    "x": 9.5,
+    "z": -1.5,
+    "width": 2.6,
+    "length": 4.2
+  },
+  "pavilion": {
+    "x": -8.0,
+    "z": -4.0
+  },
+  "portal": {
+    "x": 0,
+    "z": -18,
+    "label": "Bí Cảnh Hư Không"
+  },
+  "spawnGroups": [
+    { "id": "sg_blood_1", "monsterId": "huyet_bat", "x": -11, "z": 7, "count": 3, "spread": 3.2 },
+    { "id": "sg_blood_2", "monsterId": "huyet_nhai_khuyen", "x": 9, "z": 10, "count": 3, "spread": 3.2 },
+    { "id": "sg_blood_3", "monsterId": "xich_luyen_linh", "x": -12, "z": -10, "count": 3, "spread": 3.0 },
+    { "id": "sg_blood_4", "monsterId": "huyet_ma", "x": 11, "z": -12, "count": 2, "spread": 3.5 },
+    { "id": "sg_blood_5", "monsterId": "huyet_hai_vu_su", "x": 0, "z": -13, "count": 2, "spread": 3.5 }
+  ]
+}

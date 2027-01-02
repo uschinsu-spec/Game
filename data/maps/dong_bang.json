@@ -1,0 +1,48 @@
+{
+  "id": "dong_bang",
+  "name": "Động Băng Tuyết Vực",
+  "subtitle": "Hàn Băng Tuyết Cốc",
+  "worldSize": 48,
+  "halfSize": 24,
+  "chunkSize": 24,
+  "groundColor": "#b8d6e8",
+  "waterColor": "#4fb4e8",
+  "mountainColor": "#5f85a3",
+  "pathColor": "#d7e6f0",
+  "playerSpawn": { "x": 0, "z": 5 },
+  "npc": {
+    "id": "npc_truong_lao",
+    "name": "Hàn Băng Sứ Giả",
+    "title": "Truyền Công",
+    "x": -3.2,
+    "z": 2.4
+  },
+  "pond": {
+    "centerX": -8.5,
+    "centerZ": 6.5,
+    "radiusX": 5.2,
+    "radiusZ": 3.6
+  },
+  "bridge": {
+    "x": -8.5,
+    "z": 2.9,
+    "width": 2.6,
+    "length": 4.4
+  },
+  "pavilion": {
+    "x": 8.5,
+    "z": -2.5
+  },
+  "portal": {
+    "x": 0,
+    "z": -18,
+    "label": "Bí Cảnh Huyết Hải"
+  },
+  "spawnGroups": [
+    { "id": "sg_ice_1", "monsterId": "bang_lang", "x": 10, "z": 8, "count": 3, "spread": 3.2 },
+    { "id": "sg_ice_2", "monsterId": "tuyet_dieu", "x": -11, "z": -6, "count": 3, "spread": 3.2 },
+    { "id": "sg_ice_3", "monsterId": "bang_tinh_linh", "x": 11, "z": -9, "count": 3, "spread": 3.0 },
+    { "id": "sg_ice_4", "monsterId": "han_thiet_nguu", "x": -2, "z": 14, "count": 3, "spread": 3.2 },
+    { "id": "sg_ice_5", "monsterId": "tuyet_vu_phap_su", "x": 0, "z": -13.5, "count": 2, "spread": 3.5 }
+  ]
+}

@@ -5,13 +5,14 @@
     "categoryLabel": "Công Pháp",
     "name": "Thanh Vân Kiếm Quyết",
     "icon": "⚔️",
-    "description": "Chính tông kiếm quyết tăng mạnh Công Kích và sát thương chiêu thức.",
+    "description": "Chính tông kiếm quyết tăng Công Kích và tỉ lệ chí mạng.",
+    "unlockLevel": 1,
     "baseCost": 80,
-    "costGrowth": 1.65,
+    "costGrowth": 1.62,
     "maxLevel": 20,
     "bonusPerLevel": {
-      "attackPct": 0.12,
-      "critChance": 0.01
+      "attackPct": 0.08,
+      "critChance": 0.008
     },
     "iconAsset": "./assets/icons/manual_thanh_van_kiem_quyet.svg"
   },
@@ -21,14 +22,15 @@
     "categoryLabel": "Tâm Pháp",
     "name": "Thái Thanh Tụ Linh Quyết",
     "icon": "🧘",
-    "description": "Tâm pháp thượng thừa tăng Linh Lực tối đa, tốc độ hồi MP và chí mạng.",
+    "description": "Tâm pháp nhập môn tăng Linh Lực tối đa, hồi MP và chí mạng.",
+    "unlockLevel": 1,
     "baseCost": 80,
-    "costGrowth": 1.65,
+    "costGrowth": 1.62,
     "maxLevel": 20,
     "bonusPerLevel": {
-      "maxMpPct": 0.14,
-      "mpRegen": 1.8,
-      "critChance": 0.008
+      "maxMpPct": 0.1,
+      "mpRegen": 1.4,
+      "critChance": 0.006
     },
     "iconAsset": "./assets/icons/manual_thai_thanh_tam_phap.svg"
   },
@@ -38,13 +40,14 @@
     "categoryLabel": "Thân Pháp",
     "name": "Ngự Phong Tiên Bộ",
     "icon": "💨",
-    "description": "Thân pháp phiêu dật tăng tốc độ di chuyển và giảm hồi chiêu đánh thường.",
+    "description": "Thân pháp phiêu dật tăng tốc độ di chuyển và tốc độ đánh.",
+    "unlockLevel": 1,
     "baseCost": 75,
-    "costGrowth": 1.6,
+    "costGrowth": 1.58,
     "maxLevel": 20,
     "bonusPerLevel": {
-      "moveSpeed": 0.25,
-      "attackSpeedPct": 0.03
+      "moveSpeed": 0.18,
+      "attackSpeedPct": 0.025
     },
     "iconAsset": "./assets/icons/manual_ngu_phong_than_phap.svg"
   },
@@ -54,14 +57,148 @@
     "categoryLabel": "Luyện Thể",
     "name": "Kim Cương Bất Hoại Thể",
     "icon": "🛡️",
-    "description": "Thể tu công pháp cường hóa gân cốt, tăng mạnh Sinh Lực và Phòng Ngự.",
+    "description": "Thể tu công pháp cường hóa gân cốt, tăng Sinh Lực và Phòng Ngự.",
+    "unlockLevel": 1,
     "baseCost": 85,
+    "costGrowth": 1.64,
+    "maxLevel": 20,
+    "bonusPerLevel": {
+      "maxHpPct": 0.1,
+      "defensePct": 0.08
+    },
+    "iconAsset": "./assets/icons/manual_kim_cuong_luyen_the.svg"
+  },
+  {
+    "id": "liet_hoa_chan_quyet",
+    "category": "cong_phap",
+    "categoryLabel": "Công Pháp",
+    "name": "Liệt Hỏa Chân Quyết",
+    "icon": "🔥",
+    "description": "Hỏa hệ kiếm quyết bùng phát sát thương Công Kích và bạo kích.",
+    "unlockLevel": 5,
+    "baseCost": 140,
+    "costGrowth": 1.66,
+    "maxLevel": 20,
+    "bonusPerLevel": {
+      "attackPct": 0.1,
+      "critChance": 0.01
+    }
+  },
+  {
+    "id": "huyen_thuy_ngung_than",
+    "category": "tam_phap",
+    "categoryLabel": "Tâm Pháp",
+    "name": "Huyền Thủy Ngưng Thần",
+    "icon": "💧",
+    "description": "Tâm pháp thủy linh tăng mạnh Linh Lực, hồi MP và nhịp ra chiêu.",
+    "unlockLevel": 6,
+    "baseCost": 145,
+    "costGrowth": 1.66,
+    "maxLevel": 20,
+    "bonusPerLevel": {
+      "maxMpPct": 0.12,
+      "mpRegen": 2.0,
+      "attackSpeedPct": 0.02
+    }
+  },
+  {
+    "id": "anh_van_bo_phap",
+    "category": "than_phap",
+    "categoryLabel": "Thân Pháp",
+    "name": "Ảnh Vân Bộ Pháp",
+    "icon": "🌪️",
+    "description": "Thân pháp trung cấp giúp né tránh linh hoạt, tăng tốc đánh và chí mạng.",
+    "unlockLevel": 8,
+    "baseCost": 180,
     "costGrowth": 1.68,
     "maxLevel": 20,
     "bonusPerLevel": {
-      "maxHpPct": 0.14,
-      "defensePct": 0.12
-    },
-    "iconAsset": "./assets/icons/manual_kim_cuong_luyen_the.svg"
+      "moveSpeed": 0.22,
+      "attackSpeedPct": 0.03,
+      "critChance": 0.008
+    }
+  },
+  {
+    "id": "bach_luyen_huyen_cot",
+    "category": "luyen_the",
+    "categoryLabel": "Luyện Thể",
+    "name": "Bách Luyện Huyền Cốt",
+    "icon": "🪨",
+    "description": "Tôi luyện xương cốt bằng linh khí đất đá, tăng mạnh Phòng Ngự và HP.",
+    "unlockLevel": 9,
+    "baseCost": 190,
+    "costGrowth": 1.68,
+    "maxLevel": 20,
+    "bonusPerLevel": {
+      "maxHpPct": 0.12,
+      "defensePct": 0.1
+    }
+  },
+  {
+    "id": "thai_hu_kiem_dien",
+    "category": "cong_phap",
+    "categoryLabel": "Công Pháp",
+    "name": "Thái Hư Kiếm Điển",
+    "icon": "🌟",
+    "description": "Thượng cổ kiếm điển tăng toàn diện Công Kích, Tốc Đánh và Chí Mạng.",
+    "unlockLevel": 12,
+    "baseCost": 260,
+    "costGrowth": 1.72,
+    "maxLevel": 20,
+    "bonusPerLevel": {
+      "attackPct": 0.12,
+      "critChance": 0.012,
+      "attackSpeedPct": 0.025
+    }
+  },
+  {
+    "id": "cuu_chuyen_linh_tam",
+    "category": "tam_phap",
+    "categoryLabel": "Tâm Pháp",
+    "name": "Cửu Chuyển Linh Tâm",
+    "icon": "🔮",
+    "description": "Bí pháp Nguyên Anh chuyển hóa linh lực dồi dào thành cả Công Kích.",
+    "unlockLevel": 14,
+    "baseCost": 320,
+    "costGrowth": 1.74,
+    "maxLevel": 20,
+    "bonusPerLevel": {
+      "maxMpPct": 0.15,
+      "mpRegen": 2.8,
+      "attackPct": 0.05
+    }
+  },
+  {
+    "id": "thuong_khung_don_anh",
+    "category": "than_phap",
+    "categoryLabel": "Thân Pháp",
+    "name": "Thương Khung Độn Ảnh",
+    "icon": "⚡",
+    "description": "Đỉnh cao thân pháp Luyện Hư, tăng mạnh tốc độ ra đòn và chí mạng.",
+    "unlockLevel": 16,
+    "baseCost": 380,
+    "costGrowth": 1.75,
+    "maxLevel": 20,
+    "bonusPerLevel": {
+      "moveSpeed": 0.25,
+      "attackSpeedPct": 0.035,
+      "critChance": 0.012
+    }
+  },
+  {
+    "id": "hong_hoang_bat_diet",
+    "category": "luyen_the",
+    "categoryLabel": "Luyện Thể",
+    "name": "Hồng Hoang Bất Diệt",
+    "icon": "🐉",
+    "description": "Chí tôn thể tu Đại Thừa, đúc thành chân thân bất hoại với HP và Thủ cực đại.",
+    "unlockLevel": 18,
+    "baseCost": 450,
+    "costGrowth": 1.78,
+    "maxLevel": 20,
+    "bonusPerLevel": {
+      "maxHpPct": 0.15,
+      "defensePct": 0.14
+    }
   }
 ]

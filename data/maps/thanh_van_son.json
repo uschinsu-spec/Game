@@ -36,8 +36,8 @@
   },
   "spawnGroups": [
     { "id": "sg_wolf_west", "monsterId": "hac_lang", "x": -10, "z": 7, "count": 3, "spread": 3.0 },
-    { "id": "sg_wolf_south", "monsterId": "hac_lang", "x": -3, "z": 14, "count": 3, "spread": 3.0 },
-    { "id": "sg_fox_east", "monsterId": "linh_ho", "x": 11, "z": -6, "count": 3, "spread": 3.0 },
+    { "id": "sg_wolf_south", "monsterId": "son_xa", "x": -3, "z": 14, "count": 3, "spread": 3.0 },
+    { "id": "sg_fox_east", "monsterId": "moc_tinh_linh", "x": 11, "z": -6, "count": 3, "spread": 3.0 },
     { "id": "sg_fox_north", "monsterId": "linh_ho", "x": -10, "z": -10, "count": 3, "spread": 3.0 },
     { "id": "sg_golem_gate", "monsterId": "thiet_giap_yeu", "x": 0, "z": -14, "count": 2, "spread": 3.5 }
   ]

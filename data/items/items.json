@@ -1188,5 +1188,89 @@
       "defense": 3900
     },
     "price": 159751
+  },
+  {
+    "id": "noi_dan_t1",
+    "name": "Yêu Thú Nội Đan (Nhất Giai)",
+    "type": "consumable",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "🔮",
+    "description": "Nội đan ngưng tụ từ yêu thú Luyện Khí. Luyện hóa tăng ngay 180 Tu Vi (EXP).",
+    "gainExp": 180,
+    "price": 60,
+    "stackable": true
+  },
+  {
+    "id": "noi_dan_t2",
+    "name": "Yêu Thú Nội Đan (Nhị Giai)",
+    "type": "consumable",
+    "tier": 2,
+    "rarity": "uncommon",
+    "icon": "🔮",
+    "description": "Nội đan ngưng tụ từ yêu thú Trúc Cơ. Luyện hóa tăng ngay 420 Tu Vi (EXP).",
+    "gainExp": 420,
+    "price": 140,
+    "stackable": true
+  },
+  {
+    "id": "noi_dan_t3",
+    "name": "Yêu Thú Nội Đan (Tam Giai)",
+    "type": "consumable",
+    "tier": 3,
+    "rarity": "uncommon",
+    "icon": "🔮",
+    "description": "Nội đan ngưng tụ từ yêu thú Kim Đan. Luyện hóa tăng ngay 980 Tu Vi (EXP).",
+    "gainExp": 980,
+    "price": 320,
+    "stackable": true
+  },
+  {
+    "id": "noi_dan_t4",
+    "name": "Yêu Thú Nội Đan (Tứ Giai)",
+    "type": "consumable",
+    "tier": 4,
+    "rarity": "rare",
+    "icon": "🔮",
+    "description": "Nội đan ngưng tụ từ yêu thú Nguyên Anh. Luyện hóa tăng ngay 2200 Tu Vi (EXP).",
+    "gainExp": 2200,
+    "price": 750,
+    "stackable": true
+  },
+  {
+    "id": "noi_dan_t5",
+    "name": "Yêu Thú Nội Đan (Ngũ Giai)",
+    "type": "consumable",
+    "tier": 5,
+    "rarity": "epic",
+    "icon": "🔮",
+    "description": "Nội đan ngưng tụ từ yêu thú Hóa Thần. Luyện hóa tăng ngay 5200 Tu Vi (EXP).",
+    "gainExp": 5200,
+    "price": 1800,
+    "stackable": true
+  },
+  {
+    "id": "noi_dan_t6",
+    "name": "Yêu Thú Nội Đan (Lục Giai)",
+    "type": "consumable",
+    "tier": 6,
+    "rarity": "epic",
+    "icon": "🔮",
+    "description": "Nội đan ngưng tụ từ yêu thú Luyện Hư. Luyện hóa tăng ngay 12000 Tu Vi (EXP).",
+    "gainExp": 12000,
+    "price": 4200,
+    "stackable": true
+  },
+  {
+    "id": "noi_dan_t7",
+    "name": "Yêu Thú Nội Đan (Thất Giai)",
+    "type": "consumable",
+    "tier": 7,
+    "rarity": "legendary",
+    "icon": "🔮",
+    "description": "Nội đan ngưng tụ từ yêu thú Đại Thừa. Luyện hóa tăng ngay 28000 Tu Vi (EXP).",
+    "gainExp": 28000,
+    "price": 9800,
+    "stackable": true
   }
 ]

@@ -1,5 +1,6 @@
 import type { MonsterAIState, MonsterDef } from '../../core/types';
 import type { MonsterRig } from '../../assets/ProceduralModels';
+import type { GridPoint } from '../../world/Pathfinder';
 
 export class MonsterEntity {
   public readonly uid: string;
@@ -13,12 +14,15 @@ export class MonsterEntity {
   public hp: number;
   public state: MonsterAIState = 'IDLE';
   public attackTimer = 0;
+  public specialTimer = 4.5 + Math.random() * 2.5;
   public stateTimer = 0;
   public hitFlashTimer = 0;
   public patrolTargetX: number;
   public patrolTargetZ: number;
   public animPhase = Math.random() * Math.PI * 2;
   private lastAiTick = 0;
+  private pathWaypoints: GridPoint[] = [];
+  private pathRecalcTimer = 0;
 
   constructor(uid: string, def: MonsterDef, rig: MonsterRig, spawnX: number, spawnZ: number) {
     this.uid = uid;
@@ -69,7 +73,9 @@ export class MonsterEntity {
     playerZ: number,
     playerAlive: boolean,
     cameraQuat: { x: number; y: number; z: number; w: number },
-    onAttackPlayer: (monster: MonsterEntity) => void
+    onAttackPlayer: (monster: MonsterEntity) => void,
+    findPath?: (sx: number, sz: number, gx: number, gz: number) => GridPoint[],
+    onSpecialSkill?: (monster: MonsterEntity) => void
   ): void {
     // Billboard HP bar
     if (this.isAlive()) {
@@ -105,6 +111,8 @@ export class MonsterEntity {
     }
 
     this.attackTimer = Math.max(0, this.attackTimer - dt);
+    this.specialTimer = Math.max(0, this.specialTimer - dt);
+    this.pathRecalcTimer = Math.max(0, this.pathRecalcTimer - dt);
     this.animPhase += dt * (this.state === 'CHASE' ? 10 : 3.2);
 
     // Subtle idle/walk bob animation
@@ -136,16 +144,42 @@ export class MonsterEntity {
     }
 
     if (this.state === 'CHASE' && playerAlive) {
-      this.moveToward(playerX, playerZ, this.def.moveSpeed, dt);
+      if (findPath && distToPlayer <= 16 && distToPlayer > 2.2) {
+        if (this.pathRecalcTimer <= 0 || this.pathWaypoints.length === 0) {
+          this.pathWaypoints = findPath(this.x, this.z, playerX, playerZ);
+          this.pathRecalcTimer = 0.75;
+        }
+        while (this.pathWaypoints.length > 0) {
+          const wp = this.pathWaypoints[0];
+          if (Math.hypot(wp.x - this.x, wp.z - this.z) < 1.1) {
+            this.pathWaypoints.shift();
+          } else {
+            break;
+          }
+        }
+      } else {
+        this.pathWaypoints = [];
+      }
+      const nextWp = this.pathWaypoints[0];
+      this.moveToward(nextWp ? nextWp.x : playerX, nextWp ? nextWp.z : playerZ, this.def.moveSpeed, dt);
     } else if (this.state === 'PATROL') {
+      this.pathWaypoints = [];
       const distTarget = this.moveToward(this.patrolTargetX, this.patrolTargetZ, this.def.moveSpeed * 0.55, dt);
       if (distTarget < 0.45) {
         this.state = 'IDLE';
         this.stateTimer = 1.6 + Math.random() * 2.0;
       }
     } else if (this.state === 'ATTACK' && playerAlive) {
+      this.pathWaypoints = [];
       this.rig.body.rotation.y = Math.atan2(playerX - this.x, playerZ - this.z);
-      if (this.attackTimer <= 0) {
+      if (
+        onSpecialSkill &&
+        (this.def.tier === 'elite' || this.def.tier === 'boss') &&
+        this.specialTimer <= 0
+      ) {
+        this.specialTimer = this.def.tier === 'boss' ? 5.2 : 7.0;
+        onSpecialSkill(this);
+      } else if (this.attackTimer <= 0) {
         this.attackTimer = this.def.attackCooldown;
         onAttackPlayer(this);
       }

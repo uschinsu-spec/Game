@@ -1,0 +1,48 @@
+{
+  "id": "hu_khong",
+  "name": "Hư Không Cổ Giới",
+  "subtitle": "Thái Hư Tinh Hải",
+  "worldSize": 48,
+  "halfSize": 24,
+  "chunkSize": 24,
+  "groundColor": "#3f3154",
+  "waterColor": "#7240b5",
+  "mountainColor": "#2a1e3d",
+  "pathColor": "#635080",
+  "playerSpawn": { "x": 0, "z": 5 },
+  "npc": {
+    "id": "npc_truong_lao",
+    "name": "Thái Hư Đạo Nhân",
+    "title": "Truyền Công",
+    "x": -2.8,
+    "z": 2.0
+  },
+  "pond": {
+    "centerX": 0,
+    "centerZ": 12.5,
+    "radiusX": 5.4,
+    "radiusZ": 3.2
+  },
+  "bridge": {
+    "x": 0,
+    "z": 9.3,
+    "width": 2.6,
+    "length": 4.2
+  },
+  "pavilion": {
+    "x": 9.0,
+    "z": -1.5
+  },
+  "portal": {
+    "x": 0,
+    "z": -18,
+    "label": "Đỉnh Cửu Thiên"
+  },
+  "spawnGroups": [
+    { "id": "sg_void_1", "monsterId": "u_minh_anh", "x": -11, "z": 5, "count": 3, "spread": 3.2 },
+    { "id": "sg_void_2", "monsterId": "tinh_van_nhan", "x": 11, "z": 6, "count": 3, "spread": 3.2 },
+    { "id": "sg_void_3", "monsterId": "thai_hu_dieu", "x": -10, "z": -10, "count": 2, "spread": 3.4 },
+    { "id": "sg_void_4", "monsterId": "hu_khong_chien_khoi", "x": 11, "z": -10, "count": 2, "spread": 3.5 },
+    { "id": "sg_void_5", "monsterId": "u_linh_thanh_su", "x": 0, "z": -13, "count": 2, "spread": 3.5 }
+  ]
+}

@@ -1,8 +1,45 @@
 import * as THREE from 'three';
-import mapData from '../../data/maps/thanh_van_son.json';
+import thanhVanSonMap from '../../data/maps/thanh_van_son.json';
+import dongBangMap from '../../data/maps/dong_bang.json';
+import huyetHaiMap from '../../data/maps/huyet_hai.json';
+import huKhongMap from '../../data/maps/hu_khong.json';
 import { MaterialManager } from '../engine/MaterialManager';
 import { ProceduralModels } from '../assets/ProceduralModels';
 import { GridPathfinder, type GridPoint } from './Pathfinder';
+
+export interface MapConfig {
+  id: string;
+  name: string;
+  subtitle: string;
+  worldSize: number;
+  halfSize: number;
+  chunkSize: number;
+  groundColor?: string;
+  waterColor?: string;
+  mountainColor?: string;
+  pathColor?: string;
+  playerSpawn: { x: number; z: number };
+  npc: { id: string; name: string; title: string; x: number; z: number };
+  pond: { centerX: number; centerZ: number; radiusX: number; radiusZ: number };
+  bridge: { x: number; z: number; width: number; length: number };
+  pavilion: { x: number; z: number };
+  portal: { x: number; z: number; label: string };
+  spawnGroups: Array<{ id: string; monsterId: string; x: number; z: number; count: number; spread: number }>;
+}
+
+const MAPS_BY_ID: Record<string, MapConfig> = {
+  thanh_van_son: thanhVanSonMap as MapConfig,
+  dong_bang: dongBangMap as MapConfig,
+  huyet_hai: huyetHaiMap as MapConfig,
+  hu_khong: huKhongMap as MapConfig,
+};
+
+function getMapIdForTier(tier: number): string {
+  if (tier <= 2) return 'thanh_van_son';
+  if (tier <= 4) return 'dong_bang';
+  if (tier === 5) return 'huyet_hai';
+  return 'hu_khong';
+}
 
 export interface CircleCollider {
   x: number;
@@ -19,10 +56,11 @@ export interface WorldChunk {
 
 export class WorldManager {
   public readonly root = new THREE.Group();
-  public readonly mapConfig = mapData;
+  public mapConfig: MapConfig = MAPS_BY_ID.thanh_van_son;
+  private currentFloor = 1;
   public readonly colliders: CircleCollider[] = [];
   private readonly chunks = new Map<string, WorldChunk>();
-  private readonly pathfinder: GridPathfinder;
+  private pathfinder: GridPathfinder;
   private npcMesh: THREE.Group | null = null;
   private portalEnergy: THREE.Object3D | null = null;
   private portalRing: THREE.Object3D | null = null;
@@ -33,14 +71,94 @@ export class WorldManager {
     private readonly mats: MaterialManager,
     private readonly models: ProceduralModels
   ) {
-    this.buildTerrain();
-    this.buildPaths();
-    this.buildPondAndBridge();
-    this.buildLandmarks();
-    this.buildEnvironmentChunks();
+    this.rebuildWorld();
     this.pathfinder = new GridPathfinder(this.mapConfig.halfSize, 2.0, (x, z) =>
       this.isPositionBlocked(x, z, 0.7)
     );
+  }
+
+  private transformFloorPoint(x: number, z: number, floor: number): { x: number; z: number } {
+    if (floor <= 1) return { x, z };
+    const rotIdx = (floor - 1) % 4;
+    const mirrorX = Math.floor((floor - 1) / 4) % 2 === 1 ? -1 : 1;
+    const mx = x * mirrorX;
+    if (rotIdx === 1) return { x: -z, z: mx };
+    if (rotIdx === 2) return { x: -mx, z: -z };
+    if (rotIdx === 3) return { x: z, z: -mx };
+    return { x: mx, z };
+  }
+
+  private buildFloorMapConfig(base: MapConfig, floor: number): MapConfig {
+    if (floor <= 1) return base;
+    const rotIdx = (floor - 1) % 4;
+    const swapAxes = rotIdx === 1 || rotIdx === 3;
+    const pSpawn = this.transformFloorPoint(base.playerSpawn.x, base.playerSpawn.z, floor);
+    const pNpc = this.transformFloorPoint(base.npc.x, base.npc.z, floor);
+    const pPond = this.transformFloorPoint(base.pond.centerX, base.pond.centerZ, floor);
+    const pBridge = this.transformFloorPoint(base.bridge.x, base.bridge.z, floor);
+    const pPavilion = this.transformFloorPoint(base.pavilion.x, base.pavilion.z, floor);
+    const pPortal = this.transformFloorPoint(base.portal.x, base.portal.z, floor);
+
+    return {
+      ...base,
+      playerSpawn: pSpawn,
+      npc: { ...base.npc, x: pNpc.x, z: pNpc.z },
+      pond: {
+        centerX: pPond.x,
+        centerZ: pPond.z,
+        radiusX: swapAxes ? base.pond.radiusZ : base.pond.radiusX,
+        radiusZ: swapAxes ? base.pond.radiusX : base.pond.radiusZ,
+      },
+      bridge: {
+        x: pBridge.x,
+        z: pBridge.z,
+        width: swapAxes ? base.bridge.length : base.bridge.width,
+        length: swapAxes ? base.bridge.width : base.bridge.length,
+      },
+      pavilion: pPavilion,
+      portal: { ...base.portal, x: pPortal.x, z: pPortal.z },
+      spawnGroups: base.spawnGroups.map((g) => {
+        const gp = this.transformFloorPoint(g.x, g.z, floor);
+        return { ...g, x: gp.x, z: gp.z };
+      }),
+    };
+  }
+
+  public loadMapForTier(tier: number, floor = 1): boolean {
+    const nextId = getMapIdForTier(tier);
+    if (nextId === this.mapConfig.id && floor === this.currentFloor) return false;
+    this.currentFloor = floor;
+    const baseMap = MAPS_BY_ID[nextId] ?? MAPS_BY_ID.thanh_van_son;
+    this.mapConfig = this.buildFloorMapConfig(baseMap, floor);
+    this.rebuildWorld();
+    this.pathfinder = new GridPathfinder(this.mapConfig.halfSize, 2.0, (x, z) =>
+      this.isPositionBlocked(x, z, 0.7)
+    );
+    return true;
+  }
+
+  /** Rebuilds landmarks/chunks (e.g. after GLB props finish preloading). */
+  public rebuild(): void {
+    this.rebuildWorld();
+    this.pathfinder = new GridPathfinder(this.mapConfig.halfSize, 2.0, (x, z) =>
+      this.isPositionBlocked(x, z, 0.7)
+    );
+  }
+
+  private rebuildWorld(): void {
+    this.root.clear();
+    this.colliders.length = 0;
+    this.chunks.clear();
+    this.npcMesh = null;
+    this.portalEnergy = null;
+    this.portalRing = null;
+    this.waterMesh = null;
+    this.groundMesh = null;
+
+    this.buildTerrain();
+    this.buildPondAndBridge();
+    this.buildLandmarks();
+    this.buildEnvironmentChunks();
   }
 
   private buildTerrain(): void {
@@ -48,27 +166,43 @@ export class WorldManager {
     const groundGeo = new THREE.PlaneGeometry(size, size, 12, 12);
     groundGeo.rotateX(-Math.PI / 2);
 
-    // Subtle vertex elevation outside main center path
+    // Distinct terrain elevation per map biome + per-floor seed
+    const mapId = this.mapConfig.id;
+    const fSeed = this.currentFloor * 0.73;
     const pos = groundGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const vx = pos.getX(i);
       const vz = pos.getZ(i);
       const distCenter = Math.hypot(vx, vz);
-      if (distCenter > 15) {
-        const lift = Math.sin(vx * 0.22) * Math.cos(vz * 0.2) * 0.35 + (distCenter - 15) * 0.06;
+      if (distCenter > 12) {
+        let lift = 0;
+        if (mapId === 'dong_bang') {
+          lift = Math.abs(Math.sin(vx * 0.32 + vz * 0.18 + fSeed)) * 0.65 + (distCenter - 12) * 0.09;
+        } else if (mapId === 'huyet_hai') {
+          lift = Math.cos(vx * 0.25 + fSeed) * Math.sin(vz * 0.25 - fSeed) * 0.55 + (distCenter - 12) * 0.07;
+        } else if (mapId === 'hu_khong') {
+          lift = Math.round((Math.sin(vx * 0.28 + fSeed) + Math.cos(vz * 0.28 - fSeed)) * 1.5) * 0.32 + (distCenter - 12) * 0.08;
+        } else {
+          lift = Math.sin(vx * 0.22 + fSeed) * Math.cos(vz * 0.2 - fSeed) * 0.4 + (distCenter - 12) * 0.06;
+        }
         pos.setY(i, lift);
       }
     }
     groundGeo.computeVertexNormals();
 
-    const groundMat = new THREE.MeshStandardMaterial({ color: '#4f7349', roughness: 0.96, metalness: 0.02, flatShading: true });
+    const groundMat = new THREE.MeshStandardMaterial({
+      color: this.mapConfig.groundColor ?? '#4f7349',
+      roughness: 0.96,
+      metalness: 0.02,
+      flatShading: true,
+    });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.receiveShadow = true;
     this.groundMesh = ground;
     this.root.add(ground);
 
     // Distant stylized mountain rim framing the map
-    const mountainMat = this.mats.flatStandard('#42595b', 0.95);
+    const mountainMat = this.mats.flatStandard(this.mapConfig.mountainColor ?? '#42595b', 0.95);
     for (let i = 0; i < 18; i++) {
       const angle = (i / 18) * Math.PI * 2;
       const dist = this.mapConfig.halfSize + 10 + (i % 3) * 4;
@@ -80,29 +214,15 @@ export class WorldManager {
     }
   }
 
-  private buildPaths(): void {
-    const pathMat = this.mats.flatStandard('#9e8f6e', 0.95);
-
-    // North-South stone road from spawn to portal
-    const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 36), pathMat);
-    mainRoad.rotation.x = -Math.PI / 2;
-    mainRoad.position.set(0, 0.03, -2);
-    mainRoad.receiveShadow = true;
-    this.root.add(mainRoad);
-
-    // East-West branch toward pond bridge & pavilion
-    const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(24, 3.4), pathMat);
-    crossRoad.rotation.x = -Math.PI / 2;
-    crossRoad.position.set(1, 0.032, 2.2);
-    crossRoad.receiveShadow = true;
-    this.root.add(crossRoad);
-  }
-
   private buildPondAndBridge(): void {
     const { centerX, centerZ, radiusX, radiusZ } = this.mapConfig.pond;
     const pondGeo = new THREE.CircleGeometry(1, 20);
     pondGeo.rotateX(-Math.PI / 2);
-    this.waterMesh = new THREE.Mesh(pondGeo, this.mats.waterMaterial());
+    const waterMat = this.mats.waterMaterial().clone();
+    if (this.mapConfig.waterColor) {
+      waterMat.color.set(this.mapConfig.waterColor);
+    }
+    this.waterMesh = new THREE.Mesh(pondGeo, waterMat);
     this.waterMesh.scale.set(radiusX, 1, radiusZ);
     this.waterMesh.position.set(centerX, 0.04, centerZ);
     this.root.add(this.waterMesh);
@@ -131,12 +251,6 @@ export class WorldManager {
   }
 
   private buildLandmarks(): void {
-    // Pavilion
-    const pavilion = this.models.createPavilion();
-    pavilion.position.set(this.mapConfig.pavilion.x, 0, this.mapConfig.pavilion.z);
-    this.root.add(pavilion);
-    this.colliders.push({ x: this.mapConfig.pavilion.x, z: this.mapConfig.pavilion.z, radius: 3.1 });
-
     // Portal gate
     const portal = this.models.createPortalGate();
     portal.position.set(this.mapConfig.portal.x, 0, this.mapConfig.portal.z);
@@ -181,48 +295,141 @@ export class WorldManager {
 
   private buildEnvironmentChunks(): void {
     const chunkSize = this.mapConfig.chunkSize;
-    const props: Array<{ x: number; z: number; kind: 'pine' | 'peach' | 'rock'; scale: number }> = [
-      // Deterministic curated placement for compact 48x48 floor arena
-      { x: -6.5, z: 6.5, kind: 'peach', scale: 0.95 },
-      { x: -13.5, z: 2.5, kind: 'pine', scale: 1.05 },
-      { x: -15.5, z: 10.5, kind: 'pine', scale: 1.1 },
-      { x: -15.5, z: 16, kind: 'rock', scale: 1.05 },
-      { x: -7.5, z: 16.5, kind: 'pine', scale: 1.0 },
-      { x: 5.5, z: 16, kind: 'peach', scale: 0.95 },
-      { x: 14.5, z: 13.5, kind: 'pine', scale: 1.1 },
-      { x: 16.5, z: 4, kind: 'peach', scale: 1.0 },
-      { x: 16, z: -3.5, kind: 'pine', scale: 1.0 },
-      { x: 6.5, z: -3.5, kind: 'peach', scale: 1.0 },
-      { x: 15.5, z: -12, kind: 'pine', scale: 1.1 },
-      { x: 9.5, z: -14.5, kind: 'rock', scale: 1.0 },
-      { x: -6.5, z: -13.5, kind: 'pine', scale: 1.05 },
-      { x: -15.5, z: -8, kind: 'pine', scale: 1.1 },
-      { x: -16, z: -16, kind: 'rock', scale: 1.1 },
-      { x: -9.5, z: -17.5, kind: 'peach', scale: 1.0 },
-      { x: 9.5, z: -17.5, kind: 'peach', scale: 1.0 },
-      { x: 4.5, z: 10.5, kind: 'rock', scale: 0.85 },
-      { x: -18, z: 0, kind: 'pine', scale: 1.15 },
-      { x: 18, z: 0, kind: 'pine', scale: 1.15 },
-      { x: 0, z: 18, kind: 'pine', scale: 1.05 },
-    ];
+    const mapId = this.mapConfig.id;
+
+    const MAP_PROPS: Record<string, Array<{ x: number; z: number; kind: 'pine' | 'peach' | 'rock'; scale: number }>> = {
+      thanh_van_son: [
+        { x: -6.5, z: 6.5, kind: 'peach', scale: 0.95 },
+        { x: -13.5, z: 2.5, kind: 'pine', scale: 1.05 },
+        { x: -15.5, z: 10.5, kind: 'pine', scale: 1.1 },
+        { x: -15.5, z: 16, kind: 'rock', scale: 1.05 },
+        { x: -7.5, z: 16.5, kind: 'pine', scale: 1.0 },
+        { x: 5.5, z: 16, kind: 'peach', scale: 0.95 },
+        { x: 14.5, z: 13.5, kind: 'pine', scale: 1.1 },
+        { x: 16.5, z: 4, kind: 'peach', scale: 1.0 },
+        { x: 16, z: -3.5, kind: 'pine', scale: 1.0 },
+        { x: 6.5, z: -3.5, kind: 'peach', scale: 1.0 },
+        { x: 15.5, z: -12, kind: 'pine', scale: 1.1 },
+        { x: 9.5, z: -14.5, kind: 'rock', scale: 1.0 },
+        { x: -6.5, z: -13.5, kind: 'pine', scale: 1.05 },
+        { x: -15.5, z: -8, kind: 'pine', scale: 1.1 },
+        { x: -16, z: -16, kind: 'rock', scale: 1.1 },
+        { x: -9.5, z: -17.5, kind: 'peach', scale: 1.0 },
+        { x: 9.5, z: -17.5, kind: 'peach', scale: 1.0 },
+        { x: 4.5, z: 10.5, kind: 'rock', scale: 0.85 },
+        { x: -18, z: 0, kind: 'pine', scale: 1.15 },
+        { x: 18, z: 0, kind: 'pine', scale: 1.15 },
+        { x: 0, z: 18, kind: 'pine', scale: 1.05 },
+      ],
+      dong_bang: [
+        { x: -14, z: -12, kind: 'rock', scale: 1.2 },
+        { x: -8, z: -15, kind: 'pine', scale: 1.15 },
+        { x: 7, z: -16, kind: 'rock', scale: 1.1 },
+        { x: 15, z: -14, kind: 'pine', scale: 1.2 },
+        { x: 16.5, z: -6, kind: 'rock', scale: 1.05 },
+        { x: 5.5, z: -8, kind: 'rock', scale: 0.9 },
+        { x: -5.5, z: -6.5, kind: 'pine', scale: 1.0 },
+        { x: -16.5, z: -2, kind: 'rock', scale: 1.15 },
+        { x: 14.5, z: 4.5, kind: 'pine', scale: 1.1 },
+        { x: 7.5, z: 12.5, kind: 'rock', scale: 1.0 },
+        { x: 16, z: 14.5, kind: 'pine', scale: 1.15 },
+        { x: -4.5, z: 16.5, kind: 'rock', scale: 1.05 },
+        { x: -15.5, z: 14, kind: 'pine', scale: 1.1 },
+        { x: 4.5, z: 3.5, kind: 'rock', scale: 0.85 },
+      ],
+      huyet_hai: [
+        { x: -9.5, z: 9.5, kind: 'rock', scale: 1.15 },
+        { x: 9.5, z: 9.5, kind: 'rock', scale: 1.15 },
+        { x: -10.5, z: -11, kind: 'rock', scale: 1.2 },
+        { x: 15.5, z: -14, kind: 'rock', scale: 1.15 },
+        { x: -16, z: 1.5, kind: 'pine', scale: 1.05 },
+        { x: 16.5, z: 2.5, kind: 'pine', scale: 1.05 },
+        { x: -4.5, z: -15.5, kind: 'rock', scale: 1.0 },
+        { x: 4.5, z: -15.5, kind: 'rock', scale: 1.0 },
+        { x: -15, z: 15, kind: 'rock', scale: 1.25 },
+        { x: 15, z: 15, kind: 'rock', scale: 1.25 },
+        { x: 0, z: 16.5, kind: 'pine', scale: 1.1 },
+        { x: -5.5, z: 5.5, kind: 'rock', scale: 0.85 },
+        { x: 5.5, z: -5.5, kind: 'rock', scale: 0.85 },
+      ],
+      hu_khong: [
+        { x: -8.5, z: -8.5, kind: 'rock', scale: 1.15 },
+        { x: 8.5, z: -8.5, kind: 'rock', scale: 1.15 },
+        { x: -8.5, z: 8.5, kind: 'rock', scale: 1.15 },
+        { x: 8.5, z: 8.5, kind: 'rock', scale: 1.15 },
+        { x: -15.5, z: -15.5, kind: 'rock', scale: 1.3 },
+        { x: 15.5, z: -15.5, kind: 'rock', scale: 1.3 },
+        { x: -15.5, z: 15.5, kind: 'rock', scale: 1.3 },
+        { x: 15.5, z: 15.5, kind: 'rock', scale: 1.3 },
+        { x: -17, z: 0, kind: 'pine', scale: 1.1 },
+        { x: 17, z: 0, kind: 'pine', scale: 1.1 },
+        { x: -12, z: -4, kind: 'rock', scale: 0.95 },
+        { x: 12, z: 4, kind: 'rock', scale: 0.95 },
+      ],
+    };
+
+    const props = MAP_PROPS[mapId] ?? MAP_PROPS.thanh_van_son;
+
+    // Distinct prop silhouettes per map biome
+    const crystalMat =
+      mapId === 'dong_bang'
+        ? this.mats.flatEmissive('#7be0ff', '#38bdf8', 0.45)
+        : mapId === 'huyet_hai'
+          ? this.mats.flatEmissive('#d9383a', '#ff4d4d', 0.45)
+          : mapId === 'hu_khong'
+            ? this.mats.flatEmissive('#a855f7', '#c084fc', 0.55)
+            : null;
+
+    const floorRot = ((this.currentFloor - 1) % 8) * (Math.PI / 4);
+    const cosR = Math.cos(floorRot);
+    const sinR = Math.sin(floorRot);
 
     props.forEach((p, idx) => {
-      const cx = Math.floor(p.x / chunkSize);
-      const cz = Math.floor(p.z / chunkSize);
+      const px = this.currentFloor === 1 ? p.x : Number((p.x * cosR - p.z * sinR).toFixed(2));
+      const pz = this.currentFloor === 1 ? p.z : Number((p.x * sinR + p.z * cosR).toFixed(2));
+      const { pond, portal, npc, playerSpawn, bridge } = this.mapConfig;
+      const inPond =
+        Math.pow((px - pond.centerX) / (pond.radiusX + 1.1), 2) +
+          Math.pow((pz - pond.centerZ) / (pond.radiusZ + 1.1), 2) <
+        1;
+      const onBridge =
+        Math.abs(px - bridge.x) <= bridge.length * 0.7 &&
+        Math.abs(pz - bridge.z) <= bridge.width * 0.8;
+      const nearLandmark =
+        Math.hypot(px - portal.x, pz - portal.z) < 3.4 ||
+        Math.hypot(px - npc.x, pz - npc.z) < 2.2 ||
+        Math.hypot(px - playerSpawn.x, pz - playerSpawn.z) < 2.6;
+      if (inPond || onBridge || nearLandmark) return;
+
+      const cx = Math.floor(px / chunkSize);
+      const cz = Math.floor(pz / chunkSize);
       const chunk = this.getOrCreateChunk(cx, cz);
 
-      const mesh =
-        p.kind === 'rock'
+      let mesh: THREE.Object3D;
+      const isCrystal = crystalMat && (p.kind === 'rock' || (idx + this.currentFloor) % 3 === 0);
+      if (isCrystal && crystalMat) {
+        const pillar = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.75 * p.scale, 0),
+          crystalMat
+        );
+        pillar.scale.set(0.85, 2.2, 0.85);
+        pillar.position.y = 1.15 * p.scale;
+        pillar.castShadow = true;
+        mesh = pillar;
+      } else {
+        const asRock = p.kind === 'rock' || (this.currentFloor > 1 && (idx + this.currentFloor) % 5 === 0);
+        mesh = asRock
           ? this.models.createRock(p.scale)
-          : this.models.createTree(p.kind === 'peach');
-      mesh.position.set(p.x, 0, p.z);
-      mesh.rotation.y = (idx * 1.17) % (Math.PI * 2);
-      if (p.kind !== 'rock') mesh.scale.setScalar(p.scale);
+          : this.models.createTree(mapId === 'thanh_van_son' && p.kind === 'peach');
+      }
+      mesh.position.set(px, mesh.position.y, pz);
+      mesh.rotation.y = ((idx + this.currentFloor) * 1.17) % (Math.PI * 2);
+      if (p.kind !== 'rock' && !isCrystal) mesh.scale.setScalar(p.scale);
       chunk.group.add(mesh);
 
       this.colliders.push({
-        x: p.x,
-        z: p.z,
+        x: px,
+        z: pz,
         radius: p.kind === 'rock' ? 0.9 * p.scale : 0.65 * p.scale,
       });
     });

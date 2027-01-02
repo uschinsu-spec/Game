@@ -12,9 +12,9 @@
     "defense": 10,
     "critChance": 0.14,
     "critMultiplier": 1.65,
-    "moveSpeed": 6.4,
-    "attackRange": 2.9,
-    "attackCooldown": 0.72
+    "moveSpeed": 4.6,
+    "attackRange": 9.5,
+    "attackCooldown": 0.95
   },
   "startingCurrency": 180,
   "startingInventory": [

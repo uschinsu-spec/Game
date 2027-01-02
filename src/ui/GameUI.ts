@@ -23,10 +23,16 @@ export class GameUI {
 
   private towerPageOffset = 0;
   private selectedBagItemId: string | null = null;
+  private selectedSkillSlot = 0;
+  private hoveredSkillId: string | null = null;
   private lastModalSignature = '';
+  private skillHoldTimer: number | null = null;
+  private skillHoldFired = false;
+  private activeSkillBtn: HTMLElement | null = null;
   private lastToastText: string | null = null;
   private lastDeadState = false;
   private joyRafId = 0;
+  private readonly floatNodes = new Map<number, HTMLElement>();
 
   constructor(private readonly game: Game, container: HTMLElement) {
     this.root = container;
@@ -86,6 +92,16 @@ export class GameUI {
     this.render(useGameStore.getState());
   }
 
+  private openSkillPickerForSlot(slotIdx: number): void {
+    this.selectedSkillSlot = Math.max(0, Math.min(9, slotIdx));
+    this.lastModalSignature = '';
+    if (useGameStore.getState().activePanel !== 'skills') {
+      this.game.setActivePanel('skills');
+    } else {
+      this.render(useGameStore.getState());
+    }
+  }
+
   private bindStaticEvents(): void {
     // Auto-hide touch joystick: appears dynamically where touched in bottom-left zone
     window.addEventListener('pointerdown', (e) => {
@@ -102,17 +118,59 @@ export class GameUI {
       const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
       if (!target) return;
       const action = target.dataset.action;
-      const arg = target.dataset.arg ?? '';
       if (action === 'attack') {
         e.preventDefault();
         this.game.triggerBasicAttack();
       } else if (action === 'skill') {
         e.preventDefault();
-        this.game.useSkill(arg);
+        if (this.skillHoldTimer !== null) window.clearTimeout(this.skillHoldTimer);
+        this.skillHoldFired = false;
+        this.activeSkillBtn = target;
+        const slotIdx = Number(target.dataset.slot ?? 0) || 0;
+        this.skillHoldTimer = window.setTimeout(() => {
+          this.skillHoldTimer = null;
+          this.skillHoldFired = true;
+          this.activeSkillBtn = null;
+          this.openSkillPickerForSlot(slotIdx);
+        }, 380);
       } else if (action === 'auto') {
         e.preventDefault();
         this.game.toggleAutoCombat();
+      } else if (action === 'toggle-beast') {
+        e.preventDefault();
+        this.game.toggleSpiritBeast();
+      } else if (action === 'toggle-mount') {
+        e.preventDefault();
+        this.game.toggleMount();
+      } else if (action === 'pill') {
+        e.preventDefault();
+        const itemId = target.dataset.arg ?? '';
+        if (itemId) this.game.useInventoryItem(itemId);
       }
+    });
+
+    const releaseSkillHold = (shouldCast: boolean) => {
+      if (this.skillHoldTimer !== null) {
+        window.clearTimeout(this.skillHoldTimer);
+        this.skillHoldTimer = null;
+      }
+      if (shouldCast && !this.skillHoldFired && this.activeSkillBtn) {
+        const skillId = this.activeSkillBtn.dataset.arg ?? '';
+        if (skillId) this.game.useSkill(skillId);
+      }
+      this.activeSkillBtn = null;
+    };
+
+    window.addEventListener('pointerup', () => releaseSkillHold(true));
+    window.addEventListener('pointercancel', () => releaseSkillHold(false));
+
+    this.root.addEventListener('contextmenu', (e) => {
+      const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action="skill"]');
+      if (!target) return;
+      e.preventDefault();
+      releaseSkillHold(false);
+      const slotIdx = Number(target.dataset.slot ?? 0) || 0;
+      this.openSkillPickerForSlot(slotIdx);
     });
 
     this.root.addEventListener('click', (e) => {
@@ -131,12 +189,15 @@ export class GameUI {
       else if (action === 'claim-quest') this.game.claimQuest(arg);
       else if (action === 'buy-item') this.game.buyShopItem(arg);
       else if (action === 'goto-floor') this.game.goToFloor(Number(arg));
+      else if (action === 'prev-floor') this.game.goToFloor(Math.max(1, useGameStore.getState().currentFloor - 1));
+      else if (action === 'next-floor') this.game.goToFloor(useGameStore.getState().currentFloor + 1);
       else if (action === 'upgrade-manual') this.game.upgradeManual(arg);
       else if (action === 'set-element') this.game.setPlayerElement(arg as GameUIState['playerElement']);
       else if (action === 'alloc-stat') this.game.allocateStat(arg as 'str' | 'agi' | 'vit' | 'int');
       else if (action === 'reset-stats') this.game.resetAttributes();
       else if (action === 'enhance-slot') this.game.enhanceSlot(arg as keyof GameUIState['equipment']);
       else if (action === 'reforge-slot') this.game.reforgeSlot(arg as keyof GameUIState['equipment']);
+      else if (action === 'unequip-slot') this.game.unequipSlot(arg as keyof GameUIState['equipment']);
       else if (action === 'tower-page') {
         const delta = Number(arg);
         if (delta === 999) {
@@ -145,6 +206,18 @@ export class GameUI {
         } else {
           this.towerPageOffset = Math.max(0, Math.min(MAX_NAMED_TOWER_FLOORS - 10, this.towerPageOffset + delta));
         }
+        this.lastModalSignature = '';
+        this.render(useGameStore.getState());
+      } else if (action === 'select-skill-slot') {
+        this.selectedSkillSlot = Number(arg) || 0;
+        this.lastModalSignature = '';
+        this.render(useGameStore.getState());
+      } else if (action === 'equip-skill') {
+        this.game.equipSkillToSlot(arg, this.selectedSkillSlot);
+        this.lastModalSignature = '';
+        this.render(useGameStore.getState());
+      } else if (action === 'upgrade-skill') {
+        this.game.upgradeSkill(arg);
         this.lastModalSignature = '';
         this.render(useGameStore.getState());
       } else if (action === 'quality') this.game.setQuality(arg as QualityLevel);
@@ -160,6 +233,29 @@ export class GameUI {
           void this.game.resetSave();
         }
       } else if (action === 'respawn') this.game.respawnPlayer();
+    });
+
+    // Hovering over any bag item or skill card immediately updates its detail panel
+    this.modalEl.addEventListener('pointerover', (e) => {
+      const targetEl = e.target as HTMLElement;
+      const cell = targetEl.closest<HTMLElement>('.bag-cell.filled[data-arg]');
+      if (cell) {
+        const itemId = cell.dataset.arg ?? '';
+        if (!itemId || itemId === this.selectedBagItemId) return;
+        this.selectedBagItemId = itemId;
+        this.lastModalSignature = '';
+        this.render(useGameStore.getState());
+        return;
+      }
+
+      const skillCard = targetEl.closest<HTMLElement>('[data-skill-id]');
+      if (skillCard) {
+        const skillId = skillCard.dataset.skillId ?? '';
+        if (!skillId || skillId === this.hoveredSkillId) return;
+        this.hoveredSkillId = skillId;
+        this.lastModalSignature = '';
+        this.render(useGameStore.getState());
+      }
     });
   }
 
@@ -194,6 +290,10 @@ export class GameUI {
             s.floorKills,
             this.towerPageOffset,
             this.selectedBagItemId,
+            this.selectedSkillSlot,
+            this.hoveredSkillId,
+            s.equippedSkills,
+            s.skillLevels,
             s.inventory,
             s.equipment,
             s.quests,
@@ -208,7 +308,21 @@ export class GameUI {
           ]);
     if (modalSig !== this.lastModalSignature) {
       this.lastModalSignature = modalSig;
-      this.modalEl.innerHTML = renderModalContent(s, this.towerPageOffset, this.selectedBagItemId);
+      const scrollSelector = '.panel-scroll, .kt-tree-scroll, .kt-detail-scroll';
+      const prevScrolls = Array.from(this.modalEl.querySelectorAll<HTMLElement>(scrollSelector)).map(
+        (el) => el.scrollTop
+      );
+      this.modalEl.innerHTML = renderModalContent(
+        s,
+        this.towerPageOffset,
+        this.selectedBagItemId,
+        this.selectedSkillSlot,
+        this.hoveredSkillId
+      );
+      const nextScrolls = this.modalEl.querySelectorAll<HTMLElement>(scrollSelector);
+      nextScrolls.forEach((el, idx) => {
+        if (prevScrolls[idx] !== undefined) el.scrollTop = prevScrolls[idx];
+      });
     }
 
     if (s.toast !== this.lastToastText) {
@@ -216,12 +330,28 @@ export class GameUI {
       this.toastEl.innerHTML = s.toast ? `<div class="toast-banner">${s.toast}</div>` : '';
     }
 
-    this.floatEl.innerHTML = s.floatingTexts
-      .map(
-        (f) =>
-          `<div class="float-text ${f.isCrit ? 'crit' : ''}" style="left:${f.x.toFixed(0)}px;top:${f.y.toFixed(0)}px;color:${f.color}">${f.text}</div>`
-      )
-      .join('');
+    // Sync persistent floating text DOM nodes so CSS float-up animations never reset
+    const activeIds = new Set<number>();
+    for (let i = 0; i < s.floatingTexts.length; i++) {
+      const f = s.floatingTexts[i];
+      activeIds.add(f.id);
+      if (!this.floatNodes.has(f.id)) {
+        const el = document.createElement('div');
+        el.className = `float-text${f.isCrit ? ' crit' : ''}`;
+        el.style.left = `${f.x.toFixed(0)}px`;
+        el.style.top = `${f.y.toFixed(0)}px`;
+        el.style.color = f.color;
+        el.textContent = f.text;
+        this.floatEl.appendChild(el);
+        this.floatNodes.set(f.id, el);
+      }
+    }
+    this.floatNodes.forEach((node, id) => {
+      if (!activeIds.has(id)) {
+        node.remove();
+        this.floatNodes.delete(id);
+      }
+    });
 
     if (s.playerDead !== this.lastDeadState) {
       this.lastDeadState = s.playerDead;

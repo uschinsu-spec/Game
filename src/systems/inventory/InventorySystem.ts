@@ -1,5 +1,6 @@
 import itemsData from '../../../data/items/items.json';
 import type { EquipmentState, EquipSlot, InventorySlot, ItemDef, StatBonus } from '../../core/types';
+import { getEnhanceBonusMultiplier, getEnhanceMilestoneBonus } from '../equipment/EnhanceSystem';
 
 export const ITEM_CATALOG: Record<string, ItemDef> = Object.fromEntries(
   (itemsData as ItemDef[]).map((item) => [item.id, item])
@@ -68,7 +69,24 @@ export function equipItem(
   return { inventory: nextInv, equipment: nextEquip, slot: def.slot };
 }
 
-export function computeEquipmentBonuses(equipment: EquipmentState): Required<StatBonus> {
+export function unequipItem(
+  inventory: InventorySlot[],
+  equipment: EquipmentState,
+  slot: EquipSlot
+): { inventory: InventorySlot[]; equipment: EquipmentState; removedId: string | null } {
+  const equippedId = equipment[slot];
+  if (!equippedId) {
+    return { inventory, equipment, removedId: null };
+  }
+  const nextInv = addItemToInventory(inventory, equippedId, 1);
+  const nextEquip: EquipmentState = { ...equipment, [slot]: null };
+  return { inventory: nextInv, equipment: nextEquip, removedId: equippedId };
+}
+
+export function computeEquipmentBonuses(
+  equipment: EquipmentState,
+  enhance?: Partial<Record<EquipSlot, number>>
+): Required<StatBonus> {
   const total: Required<StatBonus> = {
     maxHp: 0,
     maxMp: 0,
@@ -78,17 +96,91 @@ export function computeEquipmentBonuses(equipment: EquipmentState): Required<Sta
     moveSpeed: 0,
   };
 
-  (Object.values(equipment) as Array<string | null>).forEach((itemId) => {
+  (Object.entries(equipment) as Array<[EquipSlot, string | null]>).forEach(([slot, itemId]) => {
     if (!itemId) return;
     const def = getItemDef(itemId);
     if (!def?.stats) return;
-    total.maxHp += def.stats.maxHp ?? 0;
-    total.maxMp += def.stats.maxMp ?? 0;
-    total.attack += def.stats.attack ?? 0;
-    total.defense += def.stats.defense ?? 0;
-    total.critChance += def.stats.critChance ?? 0;
+    const enhLv = enhance?.[slot] ?? 0;
+    const milestone = getEnhanceMilestoneBonus(enhLv);
+    const mult = getEnhanceBonusMultiplier(enhLv) + milestone.extraMultiplier;
+
+    total.maxHp += Math.round((def.stats.maxHp ?? 0) * mult);
+    total.maxMp += Math.round((def.stats.maxMp ?? 0) * mult);
+    total.attack += Math.round((def.stats.attack ?? 0) * mult) + milestone.bonusFlatAtk;
+    total.defense += Math.round((def.stats.defense ?? 0) * mult) + milestone.bonusFlatDef;
+    total.critChance += (def.stats.critChance ?? 0) + milestone.bonusCrit;
     total.moveSpeed += def.stats.moveSpeed ?? 0;
   });
 
   return total;
+}
+
+export interface EquipmentSetBonus {
+  activeTier: number;
+  count: number;
+  maxHpPct: number;
+  attackPct: number;
+  defensePct: number;
+  label: string;
+}
+
+export function computeSetBonuses(equipment: EquipmentState): EquipmentSetBonus {
+  const tierCounts = new Map<number, number>();
+  (Object.values(equipment) as Array<string | null>).forEach((itemId) => {
+    if (!itemId) return;
+    const tier = getItemDef(itemId)?.tier;
+    if (!tier) return;
+    tierCounts.set(tier, (tierCounts.get(tier) ?? 0) + 1);
+  });
+
+  let bestTier = 0;
+  let bestCount = 0;
+  tierCounts.forEach((cnt, tier) => {
+    if (cnt >= 3 && (tier > bestTier || (tier === bestTier && cnt > bestCount))) {
+      bestTier = tier;
+      bestCount = cnt;
+    }
+  });
+
+  if (bestTier === 0) {
+    return { activeTier: 0, count: 0, maxHpPct: 0, attackPct: 0, defensePct: 0, label: 'Chưa kích hoạt bộ' };
+  }
+
+  const tierScale = 1 + (bestTier - 1) * 0.12;
+  if (bestCount >= 7) {
+    const hp = Number((0.2 * tierScale).toFixed(2));
+    const atk = Number((0.15 * tierScale).toFixed(2));
+    const def = Number((0.12 * tierScale).toFixed(2));
+    return {
+      activeTier: bestTier,
+      count: bestCount,
+      maxHpPct: hp,
+      attackPct: atk,
+      defensePct: def,
+      label: `Bộ Cấp ${bestTier} (${bestCount}/9): +${Math.round(hp * 100)}% HP, +${Math.round(atk * 100)}% Công, +${Math.round(def * 100)}% Thủ`,
+    };
+  }
+  if (bestCount >= 5) {
+    const hp = Number((0.12 * tierScale).toFixed(2));
+    const atk = Number((0.08 * tierScale).toFixed(2));
+    const def = Number((0.06 * tierScale).toFixed(2));
+    return {
+      activeTier: bestTier,
+      count: bestCount,
+      maxHpPct: hp,
+      attackPct: atk,
+      defensePct: def,
+      label: `Bộ Cấp ${bestTier} (${bestCount}/9): +${Math.round(hp * 100)}% HP, +${Math.round(atk * 100)}% Công, +${Math.round(def * 100)}% Thủ`,
+    };
+  }
+  const hp = Number((0.06 * tierScale).toFixed(2));
+  const atk = Number((0.04 * tierScale).toFixed(2));
+  return {
+    activeTier: bestTier,
+    count: bestCount,
+    maxHpPct: hp,
+    attackPct: atk,
+    defensePct: 0,
+    label: `Bộ Cấp ${bestTier} (${bestCount}/9): +${Math.round(hp * 100)}% HP, +${Math.round(atk * 100)}% Công`,
+  };
 }

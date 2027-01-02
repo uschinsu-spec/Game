@@ -40,7 +40,15 @@ export interface GameUIState {
   inventory: InventorySlot[];
   equipment: EquipmentState;
   quests: QuestProgress[];
+  equippedSkills: string[];
+  skillLevels: Record<string, number>;
   skillCooldowns: Record<string, number>;
+  pillCooldown: number;
+  spiritBeastSummoned: boolean;
+  spiritBeastToggleCd: number;
+  spiritBeastHp: number;
+  spiritBeastMaxHp: number;
+  mountActive: boolean;
   settings: GameSettings;
   perf: PerformanceMetrics;
   minimapDots: MinimapEntityDot[];
@@ -97,7 +105,15 @@ export const useGameStore = create<GameUIState>((set) => ({
   inventory: [],
   equipment: { helmet: null, necklace: null, armor: null, boots: null, weapon: null, ring: null, artifact: null, spirit_beast: null, mount: null },
   quests: [],
+  equippedSkills: ['ngu_kiem_thuat', 'moc_diep_tien', 'hoi_xuan_phap', '', '', '', '', '', '', ''],
+  skillLevels: {},
   skillCooldowns: {},
+  pillCooldown: 0,
+  spiritBeastSummoned: true,
+  spiritBeastToggleCd: 0,
+  spiritBeastHp: 120,
+  spiritBeastMaxHp: 120,
+  mountActive: true,
   settings: {
     quality: 'MEDIUM',
     showPerfMonitor: false,

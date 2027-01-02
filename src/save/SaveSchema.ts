@@ -2,6 +2,7 @@ import type { SaveDataV1 } from '../core/types';
 import { createInitialQuests } from '../systems/quests/QuestSystem';
 import { createInitialCultivation } from '../systems/cultivation/CultivationSystem';
 import { createInitialEnhanceState } from '../systems/equipment/EnhanceSystem';
+import { DEFAULT_LOADOUT_IDS } from '../systems/skills/SkillRuntime';
 import playerBase from '../../data/characters/player.json';
 
 export const CURRENT_SAVE_VERSION = 1;
@@ -30,6 +31,8 @@ export function createDefaultSave(quality: SaveDataV1['settings']['quality'] = '
     inventory: playerBase.startingInventory.map((s) => ({ ...s })),
     equipment: { ...playerBase.startingEquipment },
     quests: createInitialQuests(),
+    equippedSkills: [...DEFAULT_LOADOUT_IDS],
+    skillLevels: {},
     settings: {
       quality,
       showPerfMonitor: false,
@@ -87,6 +90,11 @@ export function validateAndMigrateSave(raw: unknown): SaveDataV1 | null {
       mount: obj.equipment?.mount ?? defaults.equipment.mount,
     },
     quests: Array.isArray(obj.quests) && obj.quests.length > 0 ? obj.quests : defaults.quests,
+    equippedSkills: Array.isArray(obj.equippedSkills)
+      ? obj.equippedSkills.filter((id): id is string => typeof id === 'string')
+      : [...DEFAULT_LOADOUT_IDS],
+    skillLevels:
+      obj.skillLevels && typeof obj.skillLevels === 'object' ? { ...obj.skillLevels } : {},
     settings: {
       quality:
         obj.settings?.quality === 'LOW' || obj.settings?.quality === 'MEDIUM' || obj.settings?.quality === 'HIGH'

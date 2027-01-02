@@ -5,6 +5,8 @@ import {
   computeCultivationBonuses,
   createInitialCultivation,
   getManualUpgradeCost,
+  getMaxAllowedManualLevel,
+  isManualUnlocked,
 } from '../../src/systems/cultivation/CultivationSystem';
 import { getTowerFloor } from '../../src/systems/tower/TowerSystem';
 
@@ -39,8 +41,8 @@ describe('300-Floor Tower Scaling', () => {
 });
 
 describe('CultivationSystem (Công Pháp / Tâm Pháp / Thân Pháp / Luyện Thể)', () => {
-  it('calculates upgrade costs and combines bonuses from all 4 manual categories', () => {
-    expect(CULTIVATION_MANUALS).toHaveLength(4);
+  it('calculates upgrade costs, level caps, and combines bonuses from all 12 manuals', () => {
+    expect(CULTIVATION_MANUALS).toHaveLength(12);
     const state = createInitialCultivation();
     state['thanh_van_kiem_quyet'] = 3;
     state['kim_cuong_luyen_the'] = 2;
@@ -50,5 +52,11 @@ describe('CultivationSystem (Công Pháp / Tâm Pháp / Thân Pháp / Luyện Th
     expect(getManualUpgradeCost(CULTIVATION_MANUALS[0], 2)).toBeGreaterThan(
       getManualUpgradeCost(CULTIVATION_MANUALS[0], 1)
     );
+
+    const lateManual = CULTIVATION_MANUALS.find((m) => (m.unlockLevel ?? 1) >= 12)!;
+    expect(isManualUnlocked(lateManual, 5)).toBe(false);
+    expect(isManualUnlocked(lateManual, 15)).toBe(true);
+    expect(getMaxAllowedManualLevel(CULTIVATION_MANUALS[0], 1)).toBe(3);
+    expect(getMaxAllowedManualLevel(CULTIVATION_MANUALS[0], 10)).toBe(12);
   });
 });

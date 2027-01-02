@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getTowerFloor, scaleMonsterForFloor } from '../../src/systems/tower/TowerSystem';
+import { createFloorBossDef, getTowerFloor, scaleMonsterForFloor } from '../../src/systems/tower/TowerSystem';
 import { getItemDef } from '../../src/systems/inventory/InventorySystem';
 import { validateAndMigrateSave } from '../../src/save/SaveSchema';
 import monstersData from '../../data/monsters/monsters.json';
@@ -53,5 +53,16 @@ describe('TowerSystem', () => {
   it('keeps Floor 300 HP multiplier far below the old 21M explosion', () => {
     const f300 = getTowerFloor(300);
     expect(f300.hpMult).toBeLessThan(500000);
+  });
+
+  it('assigns distinct monster species per tier and 4 boss archetypes', () => {
+    expect(getTowerFloor(1).monsterIds).toContain('hac_lang');
+    expect(getTowerFloor(100).monsterIds).toContain('bang_lang');
+    expect(getTowerFloor(180).monsterIds).toContain('huyet_bat');
+    expect(getTowerFloor(250).monsterIds).toContain('tinh_van_nhan');
+
+    const base = monsters[0];
+    const archetypes = [10, 20, 30, 40].map((f) => createFloorBossDef(base, getTowerFloor(f)).bossArchetype);
+    expect(new Set(archetypes).size).toBe(4);
   });
 });

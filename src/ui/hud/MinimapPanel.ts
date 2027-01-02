@@ -10,9 +10,9 @@ export class MinimapPanel {
   private readonly playerDot: HTMLElement;
   private readonly labelEl: HTMLElement;
   private readonly floorBadgeEl: HTMLElement;
+  private readonly prevFloorBtnEl: HTMLButtonElement;
+  private readonly nextFloorBtnEl: HTMLButtonElement;
   private readonly navDrawerEl: HTMLElement;
-  private readonly menuBtnEl: HTMLButtonElement;
-  private menuOpen = false;
   private lastDotSig = '';
   private lastMetaSig = '';
 
@@ -24,9 +24,13 @@ export class MinimapPanel {
         <span id="mm-label" class="minimap-label"></span>
       </div>
       <div id="mm-floor-badge" class="minimap-badge"></div>
-      <button id="mm-menu-toggle" class="menu-toggle-btn" type="button" aria-label="Menu">☰ Menu</button>
-      <div id="mm-nav-drawer" class="quick-nav-drawer" style="display:none">
+      <div class="floor-nav-row">
+        <button id="mm-prev-floor" class="prev-floor-btn" data-action="prev-floor" type="button" style="display:none">⬇️ Tầng trước</button>
+        <button id="mm-next-floor" class="next-floor-btn" data-action="next-floor" type="button" style="display:none">⬆️ Lên tầng</button>
+      </div>
+      <div id="mm-nav-drawer" class="quick-nav-drawer">
         <button class="icon-btn" data-action="panel" data-arg="tower">🗼 Tháp</button>
+        <button class="icon-btn" data-action="panel" data-arg="skills">✨ Kỹ năng</button>
         <button class="icon-btn" data-action="panel" data-arg="cultivation">📖 Công pháp</button>
         <button class="icon-btn" data-action="panel" data-arg="shop">🛒 Cửa hàng</button>
         <button class="icon-btn" data-action="panel" data-arg="inventory">🎒 Túi đồ</button>
@@ -40,24 +44,9 @@ export class MinimapPanel {
     this.playerDot = container.querySelector('#mm-player')!;
     this.labelEl = container.querySelector('#mm-label')!;
     this.floorBadgeEl = container.querySelector('#mm-floor-badge')!;
+    this.prevFloorBtnEl = container.querySelector<HTMLButtonElement>('#mm-prev-floor')!;
+    this.nextFloorBtnEl = container.querySelector<HTMLButtonElement>('#mm-next-floor')!;
     this.navDrawerEl = container.querySelector('#mm-nav-drawer')!;
-    this.menuBtnEl = container.querySelector<HTMLButtonElement>('#mm-menu-toggle')!;
-
-    this.menuBtnEl.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.menuOpen = !this.menuOpen;
-      this.navDrawerEl.style.display = this.menuOpen ? 'flex' : 'none';
-      this.menuBtnEl.classList.toggle('active', this.menuOpen);
-    });
-
-    // Auto-collapse drawer when player picks a panel on small screens
-    this.navDrawerEl.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('[data-action="panel"]')) {
-        this.menuOpen = false;
-        this.navDrawerEl.style.display = 'none';
-        this.menuBtnEl.classList.remove('active');
-      }
-    });
   }
 
   public update(s: GameUIState): void {
@@ -66,11 +55,21 @@ export class MinimapPanel {
     this.playerDot.style.left = `${toPct(s.playerPos.x).toFixed(1)}%`;
     this.playerDot.style.top = `${toPct(s.playerPos.z).toFixed(1)}%`;
 
-    const metaSig = `${s.mapName}|${s.currentFloor}|${s.floorKills}|${s.floorKillTarget}|${s.activePanel}`;
+    const metaSig = `${s.mapName}|${s.currentFloor}|${s.highestUnlockedFloor}|${s.floorKills}|${s.floorKillTarget}|${s.activePanel}`;
     if (metaSig !== this.lastMetaSig) {
       this.lastMetaSig = metaSig;
       this.labelEl.textContent = `Tầng ${s.currentFloor}`;
       this.floorBadgeEl.textContent = `T${s.currentFloor} · Hạ ${s.floorKills}/${s.floorKillTarget}`;
+      const canRetreat = s.currentFloor > 1;
+      this.prevFloorBtnEl.style.display = canRetreat ? 'inline-flex' : 'none';
+      if (canRetreat) {
+        this.prevFloorBtnEl.textContent = `⬇️ Tầng ${s.currentFloor - 1}`;
+      }
+      const canAdvance = s.highestUnlockedFloor > s.currentFloor;
+      this.nextFloorBtnEl.style.display = canAdvance ? 'inline-flex' : 'none';
+      if (canAdvance) {
+        this.nextFloorBtnEl.textContent = `⬆️ Tầng ${s.currentFloor + 1}`;
+      }
       this.navDrawerEl.querySelectorAll<HTMLElement>('[data-action="panel"]').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.arg === s.activePanel);
       });

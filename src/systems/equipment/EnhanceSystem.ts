@@ -36,6 +36,59 @@ export function getEnhanceBonusMultiplier(level: number): number {
   return 1 + Math.max(0, Math.min(MAX_ENHANCE_LEVEL, level)) * 0.08;
 }
 
+export interface EnhanceMilestoneBonus {
+  milestoneLevel: 0 | 4 | 8 | 12;
+  extraMultiplier: number;
+  bonusCrit: number;
+  bonusFlatAtk: number;
+  bonusFlatDef: number;
+  glowColor: string | null;
+}
+
+/**
+ * Milestone bonuses unlocked at +4, +8, +12 per equipment slot.
+ */
+export function getEnhanceMilestoneBonus(level: number): EnhanceMilestoneBonus {
+  if (level >= 12) {
+    return {
+      milestoneLevel: 12,
+      extraMultiplier: 0.35,
+      bonusCrit: 0.035,
+      bonusFlatAtk: 18,
+      bonusFlatDef: 12,
+      glowColor: '#ff7b54',
+    };
+  }
+  if (level >= 8) {
+    return {
+      milestoneLevel: 8,
+      extraMultiplier: 0.2,
+      bonusCrit: 0.02,
+      bonusFlatAtk: 10,
+      bonusFlatDef: 6,
+      glowColor: '#ffd166',
+    };
+  }
+  if (level >= 4) {
+    return {
+      milestoneLevel: 4,
+      extraMultiplier: 0.1,
+      bonusCrit: 0.01,
+      bonusFlatAtk: 4,
+      bonusFlatDef: 3,
+      glowColor: '#5cf2cb',
+    };
+  }
+  return {
+    milestoneLevel: 0,
+    extraMultiplier: 0,
+    bonusCrit: 0,
+    bonusFlatAtk: 0,
+    bonusFlatDef: 0,
+    glowColor: null,
+  };
+}
+
 export function attemptEnhance(
   currentLevel: number,
   rng: () => number = Math.random

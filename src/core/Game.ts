@@ -7,7 +7,9 @@ import { GAME_CONFIG } from './GameConfig';
 import { GameLoop } from './GameLoop';
 import { ResourceManager } from './ResourceManager';
 import { SceneManager } from './SceneManager';
-import { VisualEquipManager } from './VisualEquipManager';
+import { ProceduralModels } from '../assets/ProceduralModels';
+import { ModelRegistry } from '../assets/ModelRegistry';
+import { PlayerVisualController } from '../player/PlayerVisualController';
 import type {
   ActivePanel,
   EquipSlot,
@@ -31,7 +33,6 @@ import { PerformanceMonitor } from '../engine/PerformanceMonitor';
 import { IsometricCamera } from '../camera/IsometricCamera';
 import { detectInitialQuality } from '../mobile/DeviceProfiler';
 import { QualityManager } from '../mobile/QualityManager';
-import { ProceduralModels, type PlayerRig } from '../assets/ProceduralModels';
 import { AudioManager } from '../assets/AudioManager';
 import { WorldManager } from '../world/WorldManager';
 import type { GridPoint } from '../world/Pathfinder';
@@ -45,9 +46,11 @@ import {
 import {
   addItemToInventory,
   computeEquipmentBonuses,
+  computeSetBonuses,
   equipItem,
   getItemDef,
   removeItemFromInventory,
+  unequipItem,
 } from '../systems/inventory/InventorySystem';
 import {
   createInitialQuests,
@@ -56,10 +59,33 @@ import {
 } from '../systems/quests/QuestSystem';
 import { createFloorBossDef, getTowerFloor, scaleMonsterForFloor } from '../systems/tower/TowerSystem';
 import { getFullRealmByLevel } from '../systems/progression/RealmSystem';
-import { ELEMENTS, getElementForSkill, getElementMultiplier, type ElementType } from '../systems/combat/ElementSystem';
-import { attemptEnhance, createInitialEnhanceState, getEnhanceBonusMultiplier, getEnhanceCost, getEnhanceSuccessRate, MAX_ENHANCE_LEVEL } from '../systems/equipment/EnhanceSystem';
+import { ELEMENTS, getElementMultiplier, type ElementType } from '../systems/combat/ElementSystem';
+import {
+  canUseSkill,
+  chooseSequentialAutoSkill,
+  DEFAULT_LOADOUT_IDS,
+  getSkillElement,
+  getSkillHitCount,
+  getSkillLevelDamageFactor,
+  getSkillMasteryStage,
+  getSkillUpgradeCost,
+  getSpreadAngles,
+  isSkillUnlocked,
+  MAX_SKILL_LEVEL,
+  pickChainTargets,
+  resolveEquippedSkills,
+  selectTargetsInRadius,
+} from '../systems/skills/SkillRuntime';
+import { attemptEnhance, createInitialEnhanceState, getEnhanceCost, getEnhanceSuccessRate, MAX_ENHANCE_LEVEL } from '../systems/equipment/EnhanceSystem';
 import { AFFIX_RARITY_META, computeAffixBonuses, formatAffixSummary, getReforgeCost, rollGearAffix } from '../systems/equipment/AffixSystem';
-import { CULTIVATION_MANUALS, computeCultivationBonuses, createInitialCultivation, getManualUpgradeCost } from '../systems/cultivation/CultivationSystem';
+import {
+  CULTIVATION_MANUALS,
+  computeCultivationBonuses,
+  createInitialCultivation,
+  getManualUpgradeCost,
+  getMaxAllowedManualLevel,
+  isManualUnlocked,
+} from '../systems/cultivation/CultivationSystem';
 import { SaveManager } from '../save/SaveManager';
 import { createDefaultSave } from '../save/SaveSchema';
 import { useGameStore } from '../store/gameStore';
@@ -87,8 +113,8 @@ export class Game {
   private readonly saveManager = new SaveManager();
   private readonly loop: GameLoop;
 
-  private readonly playerRig: PlayerRig;
-  private readonly visualEquip: VisualEquipManager;
+  private readonly modelRegistry = new ModelRegistry();
+  private playerVisual: PlayerVisualController;
   private readonly monsters: MonsterEntity[] = [];
 
   // Reusable scratch objects (zero allocations in hot loop)
@@ -105,12 +131,11 @@ export class Game {
   private clickMoveTarget: { x: number; z: number } | null = null;
   private clickMovePath: GridPoint[] = [];
   private playerFacing = Math.PI;
+  private playerMoving = false;
+  private playerSpeedRatio = 0;
   private playerDead = false;
   private autoCombat = false;
   private attackCooldownTimer = 0;
-  private swingAnimTimer = 0;
-  private swingAnimType: 'slash' | 'spin' = 'slash';
-  private walkAnimPhase = 0;
   private mpRegenAccum = 0;
 
   private stats: PlayerStats;
@@ -129,12 +154,32 @@ export class Game {
   private autoPathTimer = 0;
   private autoLastDist = 999;
   private autoStuckTimer = 0;
+  private autoSkillIndex = 0;
+  private autoCastLockTimer = 0;
   private mpRegenRate = 4.5;
   private inventory: InventorySlot[] = playerBase.startingInventory.map((s) => ({ ...s }));
   private equipment: EquipmentState = { ...playerBase.startingEquipment };
   private quests: QuestProgress[] = createInitialQuests();
   private settings: GameSettings;
   private skillCooldowns: Record<string, number> = {};
+  private skillLevels: Record<string, number> = {};
+  private equippedSkills: string[] = [...DEFAULT_LOADOUT_IDS];
+  private pendingMultiHits: Array<{
+    timer: number;
+    monster: MonsterEntity;
+    skill: SkillDef;
+    hitCount: number;
+    skillLevel: number;
+    skillElement: ElementType;
+  }> = [];
+  private shieldBuffTimer = 0;
+  private shieldReducePct = 0;
+  private pendingGroundAoes: Array<{
+    timer: number;
+    x: number;
+    z: number;
+    skill: SkillDef;
+  }> = [];
   private selectedTarget: MonsterEntity | null = null;
 
   private floatingTexts: FloatingDamageText[] = [];
@@ -143,6 +188,29 @@ export class Game {
   private lastChunkSync = 0;
   private lastAutoSave = 0;
   private toastTimer = 0;
+
+  // Combat Spirit Beast state
+  private beastX = -1.3;
+  private beastZ = 3.2;
+  private beastFacing = Math.PI;
+  private beastHp = 140;
+  private beastMaxHp = 140;
+  private beastDeadTimer = 0;
+  private beastAttackTimer = 0;
+  private beastSummoned = true;
+  private beastToggleCd = 0;
+  private mountActive = true;
+
+  // Pending telegraphed monster/boss attacks
+  private pendingTelegraphs: Array<{
+    timer: number;
+    x: number;
+    z: number;
+    radius: number;
+    damage: number;
+    kind: 'rock_throw' | 'ring_slam';
+    monster: MonsterEntity;
+  }> = [];
   private toastQueue: string[] = [];
   private saveBlockedOnError = false;
   private pillCooldownTimer = 0;
@@ -166,7 +234,7 @@ export class Game {
 
     this.lighting = new Lighting(this.sceneManager.scene, detected);
     this.materials = new MaterialManager(this.resources);
-    this.models = new ProceduralModels(this.materials, this.resources);
+    this.models = new ProceduralModels(this.materials, this.resources, this.modelRegistry);
     this.isoCamera = new IsometricCamera(window.innerWidth / Math.max(1, window.innerHeight));
     this.qualityManager = new QualityManager(detected, this.renderer, this.lighting, this.sceneManager);
 
@@ -174,14 +242,13 @@ export class Game {
     this.sceneManager.scene.add(this.world.root);
     this.sceneManager.scene.add(this.vfx.group);
 
-    this.playerRig = this.models.createPlayerRig();
-    this.sceneManager.scene.add(this.playerRig.root);
-    this.visualEquip = new VisualEquipManager(this.sceneManager.scene, this.models);
+    this.playerVisual = new PlayerVisualController(this.sceneManager.scene, this.models, this.modelRegistry);
 
     this.stats = this.computeStats(1, 0, playerBase.baseStats.maxHp, playerBase.baseStats.maxMp);
     this.spawnAllMonsters();
 
     this.vfx.setBudget(this.qualityManager.getPreset().maxParticles);
+    this.vfx.setLowQuality(this.settings.quality === 'LOW');
     this.sceneManager.setFogDistance(this.qualityManager.getPreset().viewDistance);
 
     this.loop = new GameLoop(this.fixedUpdate, this.renderUpdate);
@@ -189,7 +256,15 @@ export class Game {
   }
 
   public async init(onProgress: (pct: number, status: string) => void): Promise<void> {
-    onProgress(35, 'Đang tải bản đồ Thanh Vân Sơn...');
+    onProgress(20, 'Đang kiểm tra tài nguyên 3D...');
+    await this.modelRegistry.preload();
+    this.world.rebuild();
+    if (this.modelRegistry.has('player', 'base')) {
+      this.playerVisual.dispose();
+      this.playerVisual = new PlayerVisualController(this.sceneManager.scene, this.models, this.modelRegistry);
+    }
+
+    onProgress(40, 'Đang tải bản đồ Thanh Vân Sơn...');
     await this.sleep(90);
 
     onProgress(65, 'Đang đọc dữ liệu lưu IndexedDB...');
@@ -234,6 +309,7 @@ export class Game {
   private spawnAllMonsters(): void {
     this.clearMonsters();
     const floorDef = getTowerFloor(this.currentFloor);
+    this.world.loadMapForTier(floorDef.tier ?? 1, this.currentFloor);
     this.sceneManager.setAtmosphereColor(floorDef.fogColor);
     this.world.setGroundColor(floorDef.groundColor);
 
@@ -282,6 +358,8 @@ export class Game {
     this.audio.unlock();
     this.currentFloor = targetFloor;
     this.floorKills = 0;
+    const floorDef = getTowerFloor(targetFloor);
+    this.world.loadMapForTier(floorDef.tier ?? 1, targetFloor);
     this.playerX = this.world.mapConfig.playerSpawn.x;
     this.playerZ = this.world.mapConfig.playerSpawn.z;
     this.clickMoveTarget = null;
@@ -293,9 +371,8 @@ export class Game {
     this.clickMovePath = [];
     this.spawnAllMonsters();
     this.isoCamera.snapTo(this.playerX, this.playerZ);
-    const floorDef = getTowerFloor(targetFloor);
     this.vfx.spawnRing(this.playerX, this.playerZ, '#5cf2cb', 4.5, 0.55);
-    this.showToast(`Đã tiến vào Tầng ${floorDef.floor}: ${floorDef.name}`);
+    this.showToast(`Đã tiến vào ${this.world.mapConfig.name} · Tầng ${floorDef.floor}`);
     void this.saveNow(true);
     this.syncUI(true);
   }
@@ -395,9 +472,18 @@ export class Game {
     this.audio.unlock();
     const def = CULTIVATION_MANUALS.find((m) => m.id === manualId);
     if (!def) return;
+    if (!isManualUnlocked(def, this.stats.level)) {
+      this.showToast(`Cần đạt Lv.${def.unlockLevel ?? 1} để lĩnh ngộ ${def.name}!`);
+      return;
+    }
     const curLv = this.cultivation[manualId] ?? 1;
+    const allowedMax = getMaxAllowedManualLevel(def, this.stats.level);
     if (curLv >= def.maxLevel) {
       this.showToast(`${def.name} đã đạt viên mãn (Cấp ${def.maxLevel})!`);
+      return;
+    }
+    if (curLv >= allowedMax) {
+      this.showToast(`Cần lên Lv.${this.stats.level + 1} để nâng tiếp ${def.name}!`);
       return;
     }
     const cost = getManualUpgradeCost(def, curLv);
@@ -433,18 +519,17 @@ export class Game {
 
   private computeStats(level: number, exp: number, curHp?: number, curMp?: number): PlayerStats {
     const base = playerBase.baseStats;
-    const rawEq = computeEquipmentBonuses(this.equipment);
+    const eq = computeEquipmentBonuses(this.equipment, this.enhance);
     const affixBonus = computeAffixBonuses(this.gearAffixes);
-    const enhValues = Object.values(this.enhance);
-    const avgEnh = enhValues.reduce((a, b) => a + b, 0) / Math.max(1, enhValues.length);
-    const enhMult = getEnhanceBonusMultiplier(avgEnh);
-    const eq = {
-      maxHp: Math.round(rawEq.maxHp * enhMult) + affixBonus.maxHp,
-      maxMp: Math.round(rawEq.maxMp * enhMult) + affixBonus.maxMp,
-      attack: Math.round(rawEq.attack * enhMult) + affixBonus.attack,
-      defense: Math.round(rawEq.defense * enhMult) + affixBonus.defense,
-      critChance: rawEq.critChance + affixBonus.critChance,
-      moveSpeed: rawEq.moveSpeed + affixBonus.moveSpeed,
+    const setBonus = computeSetBonuses(this.equipment);
+    const flyingMount = this.playerVisual?.isFlyingMount() ?? false;
+    const combinedEq = {
+      maxHp: eq.maxHp + affixBonus.maxHp,
+      maxMp: eq.maxMp + affixBonus.maxMp,
+      attack: eq.attack + affixBonus.attack,
+      defense: eq.defense + affixBonus.defense,
+      critChance: eq.critChance + affixBonus.critChance,
+      moveSpeed: eq.moveSpeed + affixBonus.moveSpeed + (flyingMount ? 0.9 : 0),
     };
     const fullRealm = getFullRealmByLevel(level);
     const realm = fullRealm.realm;
@@ -452,8 +537,22 @@ export class Game {
     const cult = computeCultivationBonuses(this.cultivation);
 
     this.mpRegenRate = 4.5 + (cult.mpRegen + this.attributes.int * 1.5) * Math.max(1, mult * 0.35);
-    const maxHp = Math.round(((base.maxHp * mult) + eq.maxHp) * (1 + cult.maxHpPct + this.attributes.vit * 0.07));
-    const maxMp = Math.round(((base.maxMp * mult) + eq.maxMp) * (1 + cult.maxMpPct + this.attributes.int * 0.08));
+    const maxHp = Math.round(
+      ((base.maxHp * mult) + combinedEq.maxHp) * (1 + cult.maxHpPct + setBonus.maxHpPct + this.attributes.vit * 0.07)
+    );
+    const maxMp = Math.round(
+      ((base.maxMp * mult) + combinedEq.maxMp) * (1 + cult.maxMpPct + this.attributes.int * 0.08)
+    );
+    const beastTier = this.equipment.spirit_beast ? (getItemDef(this.equipment.spirit_beast)?.tier ?? 1) : 1;
+    this.beastMaxHp = Math.round(110 * mult * (1 + beastTier * 0.18));
+    if (this.beastHp > this.beastMaxHp) this.beastHp = this.beastMaxHp;
+    this.playerVisual?.setRealmVisual(realm.tier);
+
+    const levelAtkSpeedBonus = Math.min(
+      0.55,
+      Math.max(0, level - 1) * 0.012 + Math.max(0, realm.tier - 1) * 0.04 + this.attributes.agi * 0.005
+    );
+
     return {
       level,
       realmTier: realm.tier,
@@ -465,14 +564,65 @@ export class Game {
       maxHp,
       mp: Math.min(maxMp, curMp ?? maxMp),
       maxMp,
-      attack: Math.round(((base.attack * mult) + eq.attack) * (1 + cult.attackPct + this.attributes.str * 0.06)),
-      defense: Math.round(((base.defense * mult) + eq.defense) * (1 + cult.defensePct + this.attributes.vit * 0.03)),
-      critChance: Math.min(0.9, base.critChance + eq.critChance + cult.critChance + this.attributes.agi * 0.008),
+      attack: Math.round(
+        ((base.attack * mult) + combinedEq.attack) * (1 + cult.attackPct + setBonus.attackPct + this.attributes.str * 0.06)
+      ),
+      defense: Math.round(
+        ((base.defense * mult) + combinedEq.defense) * (1 + cult.defensePct + setBonus.defensePct + this.attributes.vit * 0.03)
+      ),
+      critChance: Math.min(0.9, base.critChance + combinedEq.critChance + cult.critChance + this.attributes.agi * 0.008),
       critMultiplier: base.critMultiplier + (realm.tier - 1) * 0.14,
-      moveSpeed: Math.min(15.0, base.moveSpeed + eq.moveSpeed + cult.moveSpeed + this.attributes.agi * 0.14),
-      attackRange: base.attackRange,
-      attackCooldown: Math.max(0.28, base.attackCooldown / (1 + cult.attackSpeedPct)),
+      moveSpeed: Math.min(9.5, base.moveSpeed + combinedEq.moveSpeed + cult.moveSpeed + this.attributes.agi * 0.08),
+      attackRange: base.attackRange + (flyingMount ? 1.5 : 0),
+      attackCooldown: Math.max(
+        0.42,
+        Number((base.attackCooldown / (1 + levelAtkSpeedBonus + cult.attackSpeedPct)).toFixed(3))
+      ),
     };
+  }
+
+  public toggleMount(): void {
+    this.audio.unlock();
+    if (!this.equipment.mount) {
+      this.showToast('Chưa trang bị Thú Cưỡi!');
+      return;
+    }
+    this.mountActive = !this.mountActive;
+    this.syncVisualEquipment();
+    this.stats = this.computeStats(this.stats.level, this.stats.exp, this.stats.hp, this.stats.mp);
+    this.vfx.spawnRing(this.playerX, this.playerZ, '#f4df9d', 2.0, 0.4);
+    this.showToast(this.mountActive ? 'Đã lên Thú Cưỡi!' : 'Đã xuống Thú Cưỡi.');
+    this.syncUI(true);
+  }
+
+  private syncVisualEquipment(): void {
+    this.playerVisual.syncEquipment({
+      ...this.equipment,
+      mount: this.mountActive ? this.equipment.mount : null,
+    });
+  }
+
+  public toggleSpiritBeast(): void {
+    this.audio.unlock();
+    if (!this.equipment.spirit_beast) {
+      this.showToast('Chưa trang bị Linh Thú!');
+      return;
+    }
+    if (this.beastToggleCd > 0) return;
+    this.beastToggleCd = 5.0;
+    this.beastSummoned = !this.beastSummoned;
+    if (this.beastSummoned) {
+      this.beastX = this.playerX - 1.3;
+      this.beastZ = this.playerZ - 0.8;
+      this.beastHp = this.beastMaxHp;
+      this.beastDeadTimer = 0;
+      this.vfx.spawnRing(this.beastX, this.beastZ, '#5cf2cb', 2.0, 0.45);
+      this.showToast('Đã triệu hồi Linh Thú xuất chiến!');
+    } else {
+      this.vfx.spawnBurst(this.beastX, 0.8, this.beastZ, '#5cf2cb', 10, 3.0);
+      this.showToast('Đã thu hồi Linh Thú.');
+    }
+    this.syncUI(true);
   }
 
   private bindGlobalListeners(): void {
@@ -552,10 +702,14 @@ export class Game {
     const key = e.key.toLowerCase();
     this.keys.add(key);
     if (key === ' ') this.triggerBasicAttack();
-    if (key === '1') this.useSkill(SKILLS[0].id);
-    if (key === '2') this.useSkill(SKILLS[1].id);
-    if (key === '3') this.useSkill(SKILLS[2].id);
-    if (key === '4') this.useSkill(SKILLS[3].id);
+    if (key >= '1' && key <= '9') {
+      const sid = this.equippedSkills[Number(key) - 1];
+      if (sid) this.useSkill(sid);
+    }
+    if (key === '0') {
+      const sid = this.equippedSkills[9];
+      if (sid) this.useSkill(sid);
+    }
     if (key === 'f') this.toggleAutoCombat();
   };
 
@@ -605,6 +759,7 @@ export class Game {
     this.settings.quality = level;
     this.qualityManager.setLevel(level);
     this.vfx.setBudget(this.qualityManager.getPreset().maxParticles);
+    this.vfx.setLowQuality(level === 'LOW');
     this.showToast(`Chất lượng đồ họa: ${level}`);
     void this.saveNow(true);
     this.syncUI(true);
@@ -627,6 +782,7 @@ export class Game {
 
   public respawnPlayer(): void {
     this.playerDead = false;
+    this.playerVisual.triggerRevive();
     this.playerX = this.world.mapConfig.playerSpawn.x;
     this.playerZ = this.world.mapConfig.playerSpawn.z;
     this.clickMoveTarget = null;
@@ -706,13 +862,27 @@ export class Game {
           affixNote = ` [${AFFIX_RARITY_META[rolled.rarity].label}]`;
         }
       }
+      if (res.slot === 'mount') this.mountActive = true;
       this.stats = this.computeStats(this.stats.level, this.stats.exp, this.stats.hp, this.stats.mp);
-      this.visualEquip.refresh(this.equipment, this.playerRig);
+      this.syncVisualEquipment();
       this.vfx.spawnRing(this.playerX, this.playerZ, '#ffd84d', 2.8, 0.42);
       this.showToast(`Đã trang bị ${def.name}${affixNote}`);
       void this.saveNow(false);
       this.syncUI(true);
     }
+  }
+
+  public unequipSlot(slot: EquipSlot): void {
+    const res = unequipItem(this.inventory, this.equipment, slot);
+    if (!res.removedId) return;
+    this.inventory = res.inventory;
+    this.equipment = res.equipment;
+    this.stats = this.computeStats(this.stats.level, this.stats.exp, this.stats.hp, this.stats.mp);
+    this.syncVisualEquipment();
+    const def = getItemDef(res.removedId);
+    this.showToast(`Đã gỡ ${def?.name ?? 'trang bị'} vào túi đồ`);
+    void this.saveNow(false);
+    this.syncUI(true);
   }
 
   public claimQuest(questId: string): void {
@@ -742,28 +912,112 @@ export class Game {
       this.playerFacing = Math.atan2(target.x - this.playerX, target.z - this.playerZ);
     }
 
+    const castSpeedScale = Math.max(1, playerBase.baseStats.attackCooldown / Math.max(0.42, this.stats.attackCooldown));
     this.attackCooldownTimer = this.stats.attackCooldown;
-    this.swingAnimTimer = 0.28;
-    this.swingAnimType = 'slash';
+    this.autoCastLockTimer = Math.max(this.autoCastLockTimer, Math.max(0.32, 0.52 / castSpeedScale));
+    this.playerVisual.triggerCast(false, castSpeedScale);
     this.audio.playAttack();
-    this.vfx.spawnBurst(
-      this.playerX + Math.sin(this.playerFacing) * 1.1,
-      1.15,
-      this.playerZ + Math.cos(this.playerFacing) * 1.1,
-      '#8ff2d8',
-      6,
-      2.6
-    );
 
-    if (target && Math.hypot(target.x - this.playerX, target.z - this.playerZ) <= this.stats.attackRange + 1.1) {
-      const dmg = calculateDamage(
-        this.stats.attack,
-        target.def.defense,
-        this.stats.critChance,
-        this.stats.critMultiplier
+    const dirX = Math.sin(this.playerFacing);
+    const dirZ = Math.cos(this.playerFacing);
+    const startX = this.playerX + dirX * 0.7;
+    const startZ = this.playerZ + dirZ * 0.7;
+
+    this.vfx.spawnBurst(startX, 1.25, startZ, '#8ff2d8', 4, 2.2);
+
+    if (target && Math.hypot(target.x - this.playerX, target.z - this.playerZ) <= this.stats.attackRange + 1.4) {
+      this.vfx.spawnProjectile(
+        startX,
+        1.25,
+        startZ,
+        dirX,
+        dirZ,
+        '#8ff2d8',
+        23,
+        1.05,
+        0.9,
+        () => (target.isAlive() ? { x: target.x, y: 1.2, z: target.z } : null),
+        () => {
+          if (!target.isAlive()) return;
+          this.vfx.spawnImpact(target.x, target.z, '#8ff2d8', this.playerElement, 1.2, false);
+          const dmg = calculateDamage(
+            this.stats.attack,
+            target.def.defense,
+            this.stats.critChance,
+            this.stats.critMultiplier
+          );
+          this.applyDamageToMonster(target, dmg.amount, dmg.isCrit, '#ffffff');
+        }
       );
-      this.applyDamageToMonster(target, dmg.amount, dmg.isCrit, '#ffffff');
+    } else {
+      this.vfx.spawnProjectile(
+        startX,
+        1.25,
+        startZ,
+        dirX,
+        dirZ,
+        '#8ff2d8',
+        23,
+        1.05,
+        Math.max(0.35, this.stats.attackRange / 23)
+      );
     }
+  }
+
+  public equipSkillToSlot(skillId: string, slotIndex: number): void {
+    if (slotIndex < 0 || slotIndex >= 10) return;
+    const skill = SKILLS.find((s) => s.id === skillId);
+    if (!skill) return;
+    if (!isSkillUnlocked(skill, this.stats.realmTier)) {
+      this.showToast('Chưa đạt cảnh giới để dùng kỹ năng này!');
+      return;
+    }
+    const existingIdx = this.equippedSkills.indexOf(skillId);
+    if (existingIdx >= 0) {
+      const prev = this.equippedSkills[slotIndex];
+      this.equippedSkills[slotIndex] = skillId;
+      if (prev) this.equippedSkills[existingIdx] = prev;
+    } else {
+      this.equippedSkills[slotIndex] = skillId;
+    }
+    this.showToast(`Đã gắn ${skill.name} vào Ô ${slotIndex + 1}`);
+    void this.saveNow(true);
+    this.syncUI(true);
+  }
+
+  public upgradeSkill(skillId: string): void {
+    this.audio.unlock();
+    const skill = SKILLS.find((s) => s.id === skillId);
+    if (!skill) return;
+    if (!isSkillUnlocked(skill, this.stats.realmTier)) {
+      this.showToast('Chưa đạt cảnh giới để nâng cấp kỹ năng này!');
+      return;
+    }
+    const curLv = this.skillLevels[skillId] ?? 1;
+    if (curLv >= MAX_SKILL_LEVEL) {
+      this.showToast(`${skill.name} đã đạt cấp tối đa (${MAX_SKILL_LEVEL})!`);
+      return;
+    }
+    const cost = getSkillUpgradeCost(skill, curLv);
+    if (this.currency < cost) {
+      this.showToast(`Cần ${cost} Lượng để nâng cấp ${skill.name}!`);
+      return;
+    }
+    this.currency -= cost;
+    const nextLv = curLv + 1;
+    this.skillLevels[skillId] = nextLv;
+    this.audio.playLevelUp();
+    this.vfx.spawnRing(this.playerX, this.playerZ, skill.color, 3.2, 0.45);
+    const hits = getSkillHitCount(skill, nextLv);
+    const prevStage = getSkillMasteryStage(curLv);
+    const nextStage = getSkillMasteryStage(nextLv);
+    if (nextStage.tier > prevStage.tier) {
+      this.showToast(`${skill.name} đột phá ${nextStage.name} (Cấp ${nextLv} · ${hits} đòn)!`);
+    } else {
+      this.showToast(`${skill.name} → Cấp ${nextLv} (${nextStage.name} · ${hits} đòn)!`);
+    }
+    void this.saveNow(true);
+    this.syncUI(true);
   }
 
   public useSkill(skillId: string): void {
@@ -775,10 +1029,12 @@ export class Game {
     if ((this.skillCooldowns[skill.id] ?? 0) > 0) {
       return;
     }
-    if (this.stats.mp < skill.manaCost) {
+    if (!canUseSkill(skill, this.stats.mp, this.skillCooldowns)) {
       this.showToast('Không đủ Linh Lực!');
       return;
     }
+
+    const skillElement = getSkillElement(skill, this.playerElement);
 
     if (skill.targetType === 'self_heal') {
       this.stats.mp -= skill.manaCost;
@@ -786,6 +1042,7 @@ export class Game {
       const healAmt = Math.max(skill.flatBonus, Math.round(this.stats.maxHp * 0.25));
       this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + healAmt);
       this.audio.playHeal();
+      this.vfx.spawnCastCharge(this.playerX, this.playerZ, skill.color);
       this.vfx.spawnRing(this.playerX, this.playerZ, skill.color, 3.0, 0.52);
       this.vfx.spawnBurst(this.playerX, 1.1, this.playerZ, skill.color, 16, 3.0);
       this.spawnFloatingText(this.playerX, 2.35, this.playerZ, `+${healAmt}`, skill.color, false);
@@ -793,72 +1050,201 @@ export class Game {
       return;
     }
 
-    if (skill.targetType === 'aoe_around_player') {
+    if (skill.targetType === 'buff') {
       this.stats.mp -= skill.manaCost;
       this.skillCooldowns[skill.id] = skill.cooldown;
-      this.swingAnimTimer = 0.42;
-      this.swingAnimType = 'spin';
-      this.audio.playSkill();
-      this.vfx.spawnRing(this.playerX, this.playerZ, skill.color, skill.aoeRadius, 0.5);
-      this.vfx.spawnBurst(this.playerX, 1.2, this.playerZ, skill.color, 18, 5.2);
-
-      this.monsters.forEach((m) => {
-        if (!m.isAlive()) return;
-        if (Math.hypot(m.x - this.playerX, m.z - this.playerZ) <= skill.aoeRadius) {
-          const dmg = calculateSkillDamage(
-            this.stats.attack,
-            m.def.defense,
-            this.stats.critChance,
-            this.stats.critMultiplier,
-            skill
-          );
-          this.applyDamageToMonster(m, dmg.amount, dmg.isCrit, skill.color, getElementForSkill(skill.id, this.playerElement));
-        }
-      });
+      this.shieldBuffTimer = skill.buffDuration ?? 6.0;
+      this.shieldReducePct = skill.buffDamageReducePct ?? 0.35;
+      this.audio.playHeal();
+      this.vfx.spawnCastCharge(this.playerX, this.playerZ, skill.color);
+      this.vfx.spawnRing(this.playerX, this.playerZ, skill.color, 2.8, 0.5);
+      this.vfx.spawnBurst(this.playerX, 1.2, this.playerZ, skill.color, 14, 3.0);
+      this.spawnFloatingText(this.playerX, 2.35, this.playerZ, `Hộ Thuẫn ${Math.round(this.shieldReducePct * 100)}%`, skill.color, false);
       this.syncUI(true);
       return;
     }
 
-    // Targeted skills
+    const projType = skill.projectileType ?? 'homing';
     const target = this.getValidTarget(skill.range) ?? this.findNearestMonster(skill.range);
-    if (!target) {
+    if (!target && projType !== 'straight' && projType !== 'ground_aoe') {
       this.showToast('Không có mục tiêu trong tầm!');
       return;
     }
-    this.selectedTarget = target;
-    this.playerFacing = Math.atan2(target.x - this.playerX, target.z - this.playerZ);
+
+    if (target) {
+      this.selectedTarget = target;
+      this.playerFacing = Math.atan2(target.x - this.playerX, target.z - this.playerZ);
+    }
+
+    const castSpeedScale = Math.max(1, playerBase.baseStats.attackCooldown / Math.max(0.42, this.stats.attackCooldown));
+    const windup = projType === 'ground_aoe' ? 0 : Math.min(0.2, 0.1 + (skill.unlockRealm ?? 1) * 0.015);
     this.stats.mp -= skill.manaCost;
     this.skillCooldowns[skill.id] = skill.cooldown;
-    this.swingAnimTimer = 0.34;
-    this.swingAnimType = 'slash';
+    this.autoCastLockTimer = Math.max(
+      this.autoCastLockTimer,
+      Math.max(0.4, 0.65 / castSpeedScale) + (skill.castDelay ?? 0) + windup
+    );
+    this.playerVisual.triggerCast(true, castSpeedScale);
     this.audio.playSkill();
+    this.vfx.spawnCastCharge(this.playerX, this.playerZ, skill.color);
+    const prepDirX = Math.sin(this.playerFacing);
+    const prepDirZ = Math.cos(this.playerFacing);
+    this.vfx.spawnBurst(this.playerX + prepDirX * 0.7, 1.25, this.playerZ + prepDirZ * 0.7, skill.color, 6, 2.4);
 
-    if (skill.vfxType === 'thunder_bolt') {
-      this.vfx.spawnLightningBeam(target.x, target.z, skill.color);
-      this.monsters.forEach((m) => {
-        if (!m.isAlive()) return;
-        if (Math.hypot(m.x - target.x, m.z - target.z) <= skill.aoeRadius) {
-          const dmg = calculateSkillDamage(
-            this.stats.attack,
-            m.def.defense,
-            this.stats.critChance,
-            this.stats.critMultiplier,
-            skill
-          );
-          this.applyDamageToMonster(m, dmg.amount, dmg.isCrit, skill.color, getElementForSkill(skill.id, this.playerElement));
-        }
-      });
-    } else {
-      this.vfx.spawnBurst(target.x, 1.3, target.z, skill.color, 14, 4.5);
-      this.vfx.spawnRing(target.x, target.z, skill.color, 2.2, 0.38);
+    const skillLv = this.skillLevels[skill.id] ?? 1;
+    const hitCount = getSkillHitCount(skill, skillLv);
+    const lvScale = getSkillLevelDamageFactor(skillLv) / hitCount;
+
+    const applyHit = (m: MonsterEntity) => {
+      if (!m.isAlive()) return;
       const dmg = calculateSkillDamage(
-        this.stats.attack,
-        target.def.defense,
+        this.stats.attack * lvScale,
+        m.def.defense,
         this.stats.critChance,
         this.stats.critMultiplier,
         skill
       );
-      this.applyDamageToMonster(target, dmg.amount, dmg.isCrit, skill.color, getElementForSkill(skill.id, this.playerElement));
+      this.applyDamageToMonster(m, dmg.amount, dmg.isCrit, skill.color, skillElement);
+      for (let h = 1; h < hitCount; h++) {
+        this.pendingMultiHits.push({
+          timer: h * 0.075,
+          monster: m,
+          skill,
+          hitCount,
+          skillLevel: skillLv,
+          skillElement,
+        });
+      }
+    };
+
+    const explodeAt = (cx: number, cz: number, radius: number) => {
+      this.vfx.spawnImpact(cx, cz, skill.color, skillElement, radius, true);
+      const hits = selectTargetsInRadius(this.monsters, cx, cz, radius);
+      for (let i = 0; i < hits.length; i++) {
+        applyHit(hits[i]);
+      }
+    };
+
+    if (projType === 'instant' && target) {
+      const impactRadius = skill.aoeRadius > 0 ? skill.aoeRadius : 1.4;
+      this.vfx.schedule(windup, () => {
+        this.vfx.spawnLightningBeam(target.x, target.z, skill.color);
+        this.vfx.spawnImpact(target.x, target.z, skill.color, skillElement, impactRadius, true);
+        if (skill.aoeRadius > 0) {
+          const hits = selectTargetsInRadius(this.monsters, target.x, target.z, skill.aoeRadius);
+          for (let i = 0; i < hits.length; i++) {
+            applyHit(hits[i]);
+          }
+        } else {
+          applyHit(target);
+        }
+      });
+      const chainTargets = pickChainTargets(target, this.monsters, skill.chainCount ?? 0, skill.chainRange ?? 5);
+      let prevX = target.x;
+      let prevZ = target.z;
+      for (let i = 0; i < chainTargets.length; i++) {
+        const ct = chainTargets[i];
+        const fromX = prevX;
+        const fromZ = prevZ;
+        const hopDelay = windup + 0.06 * (i + 1);
+        this.vfx.schedule(hopDelay, () => {
+          this.vfx.spawnArc(fromX, fromZ, ct.x, ct.z, skill.color);
+          this.vfx.spawnLightningBeam(ct.x, ct.z, skill.color);
+          this.vfx.spawnImpact(ct.x, ct.z, skill.color, skillElement, 1.4, false);
+          applyHit(ct);
+        });
+        prevX = ct.x;
+        prevZ = ct.z;
+      }
+      this.syncUI(true);
+      return;
+    }
+
+    const dirX = Math.sin(this.playerFacing);
+    const dirZ = Math.cos(this.playerFacing);
+
+    if (projType === 'ground_aoe') {
+      const tx = target ? target.x : this.playerX + dirX * Math.min(skill.range, 7.5);
+      const tz = target ? target.z : this.playerZ + dirZ * Math.min(skill.range, 7.5);
+      const delay = Math.max(0.05, skill.castDelay ?? 0.45);
+      const radius = skill.explodeRadius || skill.aoeRadius || 3.5;
+      this.vfx.spawnTelegraphRing(tx, tz, '#ff5a3c', radius, delay);
+      this.pendingGroundAoes.push({ timer: delay, x: tx, z: tz, skill });
+      this.syncUI(true);
+      return;
+    }
+
+    const speed = skill.projectileSpeed ?? 24;
+    const maxLife = Math.max(0.4, (skill.range + 1.5) / speed);
+    const angles = getSpreadAngles(skill);
+    const explodeRadius = skill.explodeRadius ?? 0;
+
+    if (projType === 'straight') {
+      for (let i = 0; i < angles.length; i++) {
+        this.vfx.schedule(windup + i * 0.02, () => {
+          this.vfx.spawnSkillProjectile({
+            fromX: this.playerX + dirX * 0.7,
+            fromY: 1.25,
+            fromZ: this.playerZ + dirZ * 0.7,
+            dirX,
+            dirZ,
+            spreadRad: angles[i],
+            color: skill.color,
+            speed,
+            scale: explodeRadius > 0 ? 1.45 : 1.2,
+            maxLife,
+            hitRadius: skill.hitRadius ?? 1.0,
+            pierceCount: skill.pierceCount ?? 0,
+            targets: this.monsters,
+            onHitTarget: (hitTarget, hx, hz) => {
+              const m = hitTarget as MonsterEntity;
+              if (explodeRadius > 0) {
+                explodeAt(hx, hz, explodeRadius);
+              } else {
+                this.vfx.spawnImpact(hx, hz, skill.color, skillElement, 1.2, (skill.pierceCount ?? 0) > 0);
+                applyHit(m);
+              }
+            },
+            onExpire: explodeRadius > 0 ? (ex, ez) => explodeAt(ex, ez, explodeRadius) : null,
+          });
+        });
+      }
+      this.syncUI(true);
+      return;
+    }
+
+    // Homing projectile(s)
+    const fallbackX = target ? target.x : this.playerX + dirX * skill.range;
+    const fallbackZ = target ? target.z : this.playerZ + dirZ * skill.range;
+    for (let i = 0; i < angles.length; i++) {
+      this.vfx.schedule(windup + i * 0.02, () => {
+        this.vfx.spawnSkillProjectile({
+          fromX: this.playerX + dirX * 0.7,
+          fromY: 1.3,
+          fromZ: this.playerZ + dirZ * 0.7,
+          dirX,
+          dirZ,
+          spreadRad: angles[i],
+          color: skill.color,
+          speed,
+          scale: explodeRadius > 0 ? 1.5 : 1.35,
+          maxLife: Math.max(0.9, maxLife),
+          turnRate: 6.5,
+          arcHeight: 0.35,
+          getTargetPos: () =>
+            target && target.isAlive()
+              ? { x: target.x, y: 1.25, z: target.z }
+              : { x: fallbackX, y: 1.2, z: fallbackZ },
+          onHit: (hx, hz) => {
+            if (explodeRadius > 0) {
+              explodeAt(hx, hz, explodeRadius);
+            } else if (target && target.isAlive()) {
+              this.vfx.spawnImpact(target.x, target.z, skill.color, skillElement, 1.5, true);
+              applyHit(target);
+            }
+          },
+        });
+      });
     }
 
     this.syncUI(true);
@@ -868,20 +1254,21 @@ export class Game {
     monster: MonsterEntity,
     amount: number,
     isCrit: boolean,
-    color: string,
+    _color: string,
     attackElement: ElementType = this.playerElement
   ): void {
     const elInfo = getElementMultiplier(attackElement, monster.def.element ?? 'tho');
     const finalAmount = Math.max(1, Math.round(amount * elInfo.mult));
     this.audio.playHit(isCrit);
     const killed = monster.takeDamage(finalAmount);
-    const tag = elInfo.relation === 'advantage' ? ' Khắc!' : elInfo.relation === 'disadvantage' ? ' ↓' : '';
+    const displayTxt = isCrit ? `${finalAmount}!` : `${finalAmount}`;
+    const displayColor = isCrit ? '#ff2a1a' : '#ff453a';
     this.spawnFloatingText(
       monster.x,
-      monster.def.tier === 'boss' ? 4.2 : monster.def.tier === 'elite' ? 3.2 : 1.9,
+      monster.def.tier === 'boss' ? 4.0 : monster.def.tier === 'elite' ? 3.0 : 1.85,
       monster.z,
-      `${finalAmount}${isCrit ? '!' : ''}${tag}`,
-      isCrit ? '#ffd84d' : color,
+      displayTxt,
+      displayColor,
       isCrit
     );
 
@@ -949,6 +1336,24 @@ export class Game {
     return this.selectedTarget;
   }
 
+  private findBestAutoTarget(): MonsterEntity | null {
+    let best: MonsterEntity | null = null;
+    let bestScore = Infinity;
+    for (let i = 0; i < this.monsters.length; i++) {
+      const m = this.monsters[i];
+      if (!m.isAlive()) continue;
+      const d = Math.hypot(m.x - this.playerX, m.z - this.playerZ);
+      const hpRatio = m.hp / Math.max(1, m.def.maxHp);
+      // Prefer nearby monsters and low-HP targets to finish kills cleanly
+      const score = d + (hpRatio < 0.35 ? -3.0 : 0) + (m.state === 'ATTACK' || m.state === 'CHASE' ? -1.5 : 0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = m;
+      }
+    }
+    return best;
+  }
+
   private findNearestMonster(maxRange = 999): MonsterEntity | null {
     let best: MonsterEntity | null = null;
     let bestDist = maxRange;
@@ -980,8 +1385,185 @@ export class Game {
   private fixedUpdate = (dt: number): void => {
     this.attackCooldownTimer = Math.max(0, this.attackCooldownTimer - dt);
     this.pillCooldownTimer = Math.max(0, this.pillCooldownTimer - dt);
-    this.swingAnimTimer = Math.max(0, this.swingAnimTimer - dt);
     this.autoPathTimer = Math.max(0, this.autoPathTimer - dt);
+    this.beastToggleCd = Math.max(0, this.beastToggleCd - dt);
+    this.beastAttackTimer = Math.max(0, this.beastAttackTimer - dt);
+    this.autoCastLockTimer = Math.max(0, this.autoCastLockTimer - dt);
+    this.shieldBuffTimer = Math.max(0, this.shieldBuffTimer - dt);
+    if (this.shieldBuffTimer <= 0) this.shieldReducePct = 0;
+
+    // Resolve delayed ground AoE player skills
+    for (let i = this.pendingGroundAoes.length - 1; i >= 0; i--) {
+      const g = this.pendingGroundAoes[i];
+      g.timer -= dt;
+      if (g.timer <= 0) {
+        this.pendingGroundAoes.splice(i, 1);
+        const radius = g.skill.explodeRadius || g.skill.aoeRadius || 3.5;
+        const skillEl = getSkillElement(g.skill, this.playerElement);
+        const skillLv = this.skillLevels[g.skill.id] ?? 1;
+        const hitCount = getSkillHitCount(g.skill, skillLv);
+        const lvScale = getSkillLevelDamageFactor(skillLv) / hitCount;
+        this.vfx.spawnImpact(g.x, g.z, g.skill.color, skillEl, radius, true);
+        const hits = selectTargetsInRadius(this.monsters, g.x, g.z, radius);
+        for (let j = 0; j < hits.length; j++) {
+          const m = hits[j];
+          const dmg = calculateSkillDamage(
+            this.stats.attack * lvScale,
+            m.def.defense,
+            this.stats.critChance,
+            this.stats.critMultiplier,
+            g.skill
+          );
+          this.applyDamageToMonster(m, dmg.amount, dmg.isCrit, g.skill.color, skillEl);
+          for (let h = 1; h < hitCount; h++) {
+            this.pendingMultiHits.push({
+              timer: h * 0.075,
+              monster: m,
+              skill: g.skill,
+              hitCount,
+              skillLevel: skillLv,
+              skillElement: skillEl,
+            });
+          }
+        }
+      }
+    }
+
+    // Resolve staggered multi-hit skill damage pops
+    for (let i = this.pendingMultiHits.length - 1; i >= 0; i--) {
+      const mh = this.pendingMultiHits[i];
+      mh.timer -= dt;
+      if (mh.timer <= 0) {
+        this.pendingMultiHits.splice(i, 1);
+        if (!mh.monster.isAlive()) continue;
+        const scale = getSkillLevelDamageFactor(mh.skillLevel) / mh.hitCount;
+        const dmg = calculateSkillDamage(
+          this.stats.attack * scale,
+          mh.monster.def.defense,
+          this.stats.critChance,
+          this.stats.critMultiplier,
+          mh.skill
+        );
+        this.vfx.spawnBurst(mh.monster.x, 1.15, mh.monster.z, mh.skill.color, 4, 2.5);
+        this.applyDamageToMonster(mh.monster, dmg.amount, dmg.isCrit, mh.skill.color, mh.skillElement);
+      }
+    }
+
+    // Resolve telegraphed monster/boss heavy skills
+    for (let i = this.pendingTelegraphs.length - 1; i >= 0; i--) {
+      const tel = this.pendingTelegraphs[i];
+      tel.timer -= dt;
+      if (tel.timer <= 0) {
+        this.pendingTelegraphs.splice(i, 1);
+        if (!tel.monster.isAlive() || this.playerDead) continue;
+        if (tel.kind === 'rock_throw') {
+          const dx = tel.x - tel.monster.x;
+          const dz = tel.z - tel.monster.z;
+          const d = Math.hypot(dx, dz) || 1;
+          this.vfx.spawnProjectile(
+            tel.monster.x,
+            1.5,
+            tel.monster.z,
+            dx / d,
+            dz / d,
+            '#ff6b4a',
+            18,
+            1.7,
+            0.8,
+            () => ({ x: tel.x, y: 0.6, z: tel.z }),
+            () => {
+              this.vfx.spawnBurst(tel.x, 0.8, tel.z, '#ff6b4a', 14, 4.5);
+              if (!this.playerDead && Math.hypot(this.playerX - tel.x, this.playerZ - tel.z) <= tel.radius) {
+                this.stats.hp = Math.max(0, this.stats.hp - tel.damage);
+                this.spawnFloatingText(this.playerX, 2.3, this.playerZ, `-${tel.damage}!`, '#ff4d4d', true);
+                if (this.stats.hp <= 0) {
+                  this.playerDead = true;
+                  this.autoCombat = false;
+                  this.showToast('Bạn đã trọng thương! Nhấn Hồi Sinh để tiếp tục.');
+                  this.syncUI(true);
+                }
+              }
+            }
+          );
+        } else {
+          this.vfx.spawnRing(tel.x, tel.z, '#ff4d4d', tel.radius, 0.45);
+          this.vfx.spawnBurst(tel.x, 0.9, tel.z, '#ff6b4a', 16, 4.8);
+          if (Math.hypot(this.playerX - tel.x, this.playerZ - tel.z) <= tel.radius) {
+            this.stats.hp = Math.max(0, this.stats.hp - tel.damage);
+            this.spawnFloatingText(this.playerX, 2.3, this.playerZ, `-${tel.damage}!`, '#ff4d4d', true);
+            if (this.stats.hp <= 0) {
+              this.playerDead = true;
+              this.autoCombat = false;
+              this.showToast('Bạn đã trọng thương! Nhấn Hồi Sinh để tiếp tục.');
+              this.syncUI(true);
+            }
+          }
+        }
+      }
+    }
+
+    // Combat Spirit Beast AI
+    if (this.equipment.spirit_beast && this.beastSummoned && !this.playerDead) {
+      if (this.beastDeadTimer > 0) {
+        this.beastDeadTimer -= dt;
+        if (this.beastDeadTimer <= 0) {
+          this.beastHp = this.beastMaxHp;
+          this.beastX = this.playerX - 1.3;
+          this.beastZ = this.playerZ - 0.8;
+          this.vfx.spawnRing(this.beastX, this.beastZ, '#5cf2cb', 1.8, 0.4);
+        }
+      } else {
+        const beastTarget = this.getValidTarget(11.5) ?? this.findNearestMonster(11.0);
+        const followX = this.playerX - Math.cos(this.playerFacing) * 1.4;
+        const followZ = this.playerZ + Math.sin(this.playerFacing) * 1.4;
+        if (beastTarget) {
+          const dx = beastTarget.x - this.beastX;
+          const dz = beastTarget.z - this.beastZ;
+          const dist = Math.hypot(dx, dz) || 0.001;
+          this.beastFacing = Math.atan2(dx, dz);
+          if (dist > 5.0) {
+            const step = Math.min(dist - 4.2, (this.stats.moveSpeed * 1.05) * dt);
+            this.beastX += (dx / dist) * step;
+            this.beastZ += (dz / dist) * step;
+          }
+          if (this.beastAttackTimer <= 0 && dist <= 7.5) {
+            this.beastAttackTimer = 1.45;
+            const bTier = getItemDef(this.equipment.spirit_beast)?.tier ?? 1;
+            const bColor = ['#a8e6cf', '#5ce1e6', '#ffd166', '#ff9f43', '#ee5253', '#a55eea', '#ffeaa7'][
+              Math.min(6, bTier - 1)
+            ];
+            this.vfx.spawnProjectile(
+              this.beastX,
+              0.9,
+              this.beastZ,
+              dx / dist,
+              dz / dist,
+              bColor,
+              20,
+              0.95,
+              0.85,
+              () => (beastTarget.isAlive() ? { x: beastTarget.x, y: 1.1, z: beastTarget.z } : null),
+              () => {
+                if (!beastTarget.isAlive()) return;
+                const bAtk = Math.round(this.stats.attack * (0.35 + bTier * 0.07));
+                const dmg = calculateDamage(bAtk, beastTarget.def.defense, this.stats.critChance * 0.6, 1.4);
+                this.applyDamageToMonster(beastTarget, dmg.amount, dmg.isCrit, bColor);
+              }
+            );
+          }
+        } else {
+          const dx = followX - this.beastX;
+          const dz = followZ - this.beastZ;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.35) {
+            const step = Math.min(dist, (this.stats.moveSpeed * 1.1) * dt);
+            this.beastX += (dx / dist) * step;
+            this.beastZ += (dz / dist) * step;
+            this.beastFacing = Math.atan2(dx, dz);
+          }
+        }
+      }
+    }
 
     // Tick skill cooldowns
     SKILLS.forEach((s) => {
@@ -1003,6 +1585,7 @@ export class Game {
     if (!this.playerDead) {
       const inp = this.getCombinedInput();
       let moving = false;
+      let moveRatio = 0;
 
       if (Math.abs(inp.x) > 0.05 || Math.abs(inp.y) > 0.05) {
         // Manual input overrides auto & click movement
@@ -1010,13 +1593,15 @@ export class Game {
         this.clickMoveTarget = null;
         this.clickMovePath = [];
         this.isoCamera.screenToWorldDir(inp.x, inp.y, this.scratchVec2);
-        const nx = this.playerX + this.scratchVec2.x * this.stats.moveSpeed * dt;
-        const nz = this.playerZ + this.scratchVec2.y * this.stats.moveSpeed * dt;
+        const inputMag = Math.min(1, Math.hypot(inp.x, inp.y));
+        const nx = this.playerX + this.scratchVec2.x * this.stats.moveSpeed * inputMag * dt;
+        const nz = this.playerZ + this.scratchVec2.y * this.stats.moveSpeed * inputMag * dt;
         const resolved = this.world.resolveCollision(nx, nz, GAME_CONFIG.WORLD.PLAYER_RADIUS);
         this.playerX = resolved.x;
         this.playerZ = resolved.z;
         this.playerFacing = Math.atan2(this.scratchVec2.x, this.scratchVec2.y);
         moving = true;
+        moveRatio = inputMag;
       } else if (this.clickMoveTarget) {
         while (this.clickMovePath.length > 0) {
           const wp = this.clickMovePath[0];
@@ -1050,30 +1635,60 @@ export class Game {
           this.playerZ = resolved.z;
           this.playerFacing = Math.atan2(dirX, dirZ);
           moving = true;
+          moveRatio = totalDist < 2.2 ? 0.55 : 1.0;
           if (moved < 0.005) {
             this.clickMoveTarget = null;
             this.clickMovePath = [];
           }
         }
       } else if (this.autoCombat) {
-        // Full Auto Combat loop with A* grid pathfinding + tangential fallback
+        // Auto-use HP/MP pills in emergencies
+        if (this.pillCooldownTimer <= 0) {
+          if (this.stats.hp < this.stats.maxHp * 0.35) {
+            this.useInventoryItem('dan_hoi_huyet');
+          } else if (this.stats.mp < this.stats.maxMp * 0.22) {
+            this.useInventoryItem('dan_hoi_linh');
+          }
+        }
+
+        // Dodge active telegraphed boss/elite danger zones first
+        let dodging = false;
+        for (let i = 0; i < this.pendingTelegraphs.length; i++) {
+          const tel = this.pendingTelegraphs[i];
+          const tdx = this.playerX - tel.x;
+          const tdz = this.playerZ - tel.z;
+          const tdist = Math.hypot(tdx, tdz);
+          if (tdist <= tel.radius + 0.5) {
+            const awayX = tdist > 0.05 ? tdx / tdist : 1;
+            const awayZ = tdist > 0.05 ? tdz / tdist : 0;
+            const resolved = this.world.resolveCollision(
+              this.playerX + awayX * this.stats.moveSpeed * dt,
+              this.playerZ + awayZ * this.stats.moveSpeed * dt,
+              GAME_CONFIG.WORLD.PLAYER_RADIUS
+            );
+            this.playerX = resolved.x;
+            this.playerZ = resolved.z;
+            this.playerFacing = Math.atan2(awayX, awayZ);
+            moving = true;
+            moveRatio = 1.0;
+            dodging = true;
+            break;
+          }
+        }
+
+        // Full Auto Combat loop with smart targeting, A* pathfinding, and ranged kiting
         if (!this.selectedTarget || !this.selectedTarget.isAlive()) {
-          this.selectedTarget = this.findNearestMonster();
+          this.selectedTarget = this.findBestAutoTarget();
           this.autoPath = [];
           this.autoPathTimer = 0;
         }
         const target = this.selectedTarget;
-        if (target) {
+        if (target && !dodging) {
           const dx = target.x - this.playerX;
           const dz = target.z - this.playerZ;
           const dist = Math.hypot(dx, dz);
 
-          // Auto heal if HP < 45%
-          if (this.stats.hp < this.stats.maxHp * 0.45 && (this.skillCooldowns['hoi_xuan_phap'] ?? 0) <= 0) {
-            this.useSkill('hoi_xuan_phap');
-          }
-
-          if (dist > this.stats.attackRange * 0.88) {
+          if (dist > this.stats.attackRange * 0.9) {
             // Recompute A* path periodically
             if (this.autoPathTimer <= 0 || this.autoPath.length === 0) {
               this.autoPath = this.world.findPath(this.playerX, this.playerZ, target.x, target.z);
@@ -1126,57 +1741,62 @@ export class Game {
             this.playerZ = resolved.z;
             this.playerFacing = Math.atan2(dirX, dirZ);
             moving = true;
+            moveRatio = dist < this.stats.attackRange + 1.5 ? 0.6 : 1.0;
           } else {
             this.autoPath = [];
             this.autoStuckTimer = 0;
             this.autoLastDist = 999;
+
+            // Ranged kiting: step back between shots if melee monster gets too close
+            const kiteMinDist = Math.min(3.6, this.stats.attackRange * 0.4);
+            if (dist < kiteMinDist && this.attackCooldownTimer > 0.15 && dist > 0.1) {
+              const awayX = -dx / dist;
+              const awayZ = -dz / dist;
+              const resolved = this.world.resolveCollision(
+                this.playerX + awayX * this.stats.moveSpeed * 0.85 * dt,
+                this.playerZ + awayZ * this.stats.moveSpeed * 0.85 * dt,
+                GAME_CONFIG.WORLD.PLAYER_RADIUS
+              );
+              const movedDist = Math.hypot(resolved.x - this.playerX, resolved.z - this.playerZ);
+              if (movedDist > 0.005) {
+                this.playerX = resolved.x;
+                this.playerZ = resolved.z;
+                moving = true;
+                moveRatio = 0.6;
+              }
+            }
+
             this.playerFacing = Math.atan2(dx, dz);
-            if ((this.skillCooldowns['ngu_kiem_thuat'] ?? 0) <= 0 && this.stats.mp >= 25) {
-              this.useSkill('ngu_kiem_thuat');
-            } else if ((this.skillCooldowns['thanh_lien_tran'] ?? 0) <= 0 && this.stats.mp >= 40) {
-              this.useSkill('thanh_lien_tran');
-            } else if (this.attackCooldownTimer <= 0) {
-              this.triggerBasicAttack();
+            if (this.autoCastLockTimer <= 0) {
+              const equippedDefs = this.equippedSkills
+                .map((id) => SKILLS.find((s) => s.id === id))
+                .filter((s): s is SkillDef => Boolean(s));
+              const seq = chooseSequentialAutoSkill(equippedDefs, {
+                hp: this.stats.hp,
+                maxHp: this.stats.maxHp,
+                mp: this.stats.mp,
+                cooldowns: this.skillCooldowns,
+                buffActive: this.shieldBuffTimer > 0,
+                targetDist: dist,
+                isFightingBossOrElite: target.def.tier === 'elite' || target.def.tier === 'boss',
+                rotationIndex: this.autoSkillIndex,
+              });
+              if (seq.skill) {
+                this.autoSkillIndex = seq.nextIndex;
+                this.useSkill(seq.skill.id);
+              } else if (this.attackCooldownTimer <= 0) {
+                this.triggerBasicAttack();
+              }
             }
           }
         }
       }
 
-      // Player animation
-      const rideHeight = this.visualEquip.getRideHeight();
-      this.playerRig.root.position.set(this.playerX, 0, this.playerZ);
-      this.playerRig.body.rotation.y = this.playerFacing;
-      this.visualEquip.setMountFacing(this.playerFacing);
-
-      if (moving) {
-        this.walkAnimPhase += dt * 11;
-        this.playerRig.leftLeg.rotation.x = Math.sin(this.walkAnimPhase) * 0.55;
-        this.playerRig.rightLeg.rotation.x = -Math.sin(this.walkAnimPhase) * 0.55;
-        this.playerRig.leftArm.rotation.x = -Math.sin(this.walkAnimPhase) * 0.42;
-        this.playerRig.body.position.y = rideHeight + Math.abs(Math.sin(this.walkAnimPhase)) * 0.06;
-        this.playerRig.ribbon.rotation.x = 0.5 + Math.sin(this.walkAnimPhase * 0.8) * 0.16;
-      } else {
-        this.walkAnimPhase += dt * 2.4;
-        this.playerRig.leftLeg.rotation.x *= 0.82;
-        this.playerRig.rightLeg.rotation.x *= 0.82;
-        this.playerRig.leftArm.rotation.x *= 0.82;
-        this.playerRig.body.position.y = rideHeight + Math.sin(this.walkAnimPhase) * 0.03;
-        this.playerRig.ribbon.rotation.x = 0.25 + Math.sin(this.walkAnimPhase) * 0.06;
-      }
-
-      if (this.swingAnimTimer > 0) {
-        const t = this.swingAnimTimer / 0.3;
-        if (this.swingAnimType === 'spin') {
-          this.playerRig.body.rotation.y += t * Math.PI * 3.5;
-          this.playerRig.rightArm.rotation.x = -1.2;
-        } else {
-          this.playerRig.rightArm.rotation.x = -1.35 + (1 - t) * 2.2;
-          this.playerRig.rightArm.rotation.z = -0.35 * t;
-        }
-      } else {
-        this.playerRig.rightArm.rotation.x *= 0.8;
-        this.playerRig.rightArm.rotation.z *= 0.8;
-      }
+      this.playerMoving = moving;
+      this.playerSpeedRatio = moving ? moveRatio : 0;
+    } else {
+      this.playerMoving = false;
+      this.playerSpeedRatio = 0;
     }
 
     // Update monster AI & animations
@@ -1196,16 +1816,114 @@ export class Game {
         camQuat,
         (monster) => {
           if (this.playerDead) return;
-          const floorK = 55 * getTowerFloor(this.currentFloor).atkMult;
-          const dmg = calculateDamage(monster.def.attack, this.stats.defense, 0.06, 1.35, 1.0, 0, Math.random, floorK);
-          this.stats.hp = Math.max(0, this.stats.hp - dmg.amount);
-          this.spawnFloatingText(this.playerX, 2.2, this.playerZ, `-${dmg.amount}`, '#ff7070', false);
-          if (this.stats.hp <= 0) {
-            this.playerDead = true;
-            this.autoCombat = false;
-            this.showToast('Bạn đã trọng thương! Nhấn Hồi Sinh để tiếp tục.');
-            this.syncUI(true);
+          const floorDef = getTowerFloor(this.currentFloor);
+
+          // Summoner boss spawns up to 2 minions
+          if (monster.def.bossArchetype === 'summoner') {
+            const activeMinions = this.monsters.filter(
+              (m) => m.uid.startsWith('boss_minion_') && m.isAlive()
+            ).length;
+            if (activeMinions < 2) {
+              const minionId = floorDef.monsterIds[0] ?? 'hac_lang';
+              const minionBase = MONSTER_CATALOG[minionId];
+              if (minionBase) {
+                const minionDef = scaleMonsterForFloor(minionBase, floorDef);
+                const angle = Math.random() * Math.PI * 2;
+                const mx = monster.x + Math.cos(angle) * 2.2;
+                const mz = monster.z + Math.sin(angle) * 2.2;
+                const rig = this.models.createMonsterRig(minionDef);
+                const minion = new MonsterEntity(
+                  `boss_minion_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+                  { ...minionDef, respawnSeconds: 9999 },
+                  rig,
+                  mx,
+                  mz
+                );
+                this.monsters.push(minion);
+                this.sceneManager.scene.add(rig.root);
+                this.vfx.spawnRing(mx, mz, '#7cff6b', 2.0, 0.45);
+              }
+            }
           }
+
+          const dealPlayerDamage = () => {
+            if (this.playerDead) return;
+            const floorK = 55 * floorDef.atkMult;
+            const dmg = calculateDamage(monster.def.attack, this.stats.defense, 0.06, 1.35, 1.0, 0, Math.random, floorK);
+            const reducedAmount = this.shieldBuffTimer > 0 ? Math.max(1, Math.round(dmg.amount * (1 - this.shieldReducePct))) : dmg.amount;
+            // Spirit beast can intercept 25% of incoming hits when active
+            if (this.equipment.spirit_beast && this.beastSummoned && this.beastDeadTimer <= 0 && Math.random() < 0.25) {
+              this.beastHp = Math.max(0, this.beastHp - Math.round(reducedAmount * 0.65));
+              this.spawnFloatingText(this.beastX, 1.5, this.beastZ, `-${Math.round(reducedAmount * 0.65)}`, '#ff9f43', false);
+              if (this.beastHp <= 0) {
+                this.beastDeadTimer = 8.0;
+                this.vfx.spawnBurst(this.beastX, 0.8, this.beastZ, '#ff9f43', 10, 3.0);
+                this.showToast('Linh thú bị thương nặng, đang hồi phục (8s)...');
+              }
+              return;
+            }
+            this.stats.hp = Math.max(0, this.stats.hp - reducedAmount);
+            this.spawnFloatingText(this.playerX, 2.2, this.playerZ, `-${reducedAmount}`, '#ff7070', false);
+            if (this.stats.hp <= 0) {
+              this.playerDead = true;
+              this.playerVisual.triggerDeath();
+              this.autoCombat = false;
+              this.showToast('Bạn đã trọng thương! Nhấn Hồi Sinh để tiếp tục.');
+              this.syncUI(true);
+            } else {
+              this.playerVisual.triggerHit();
+            }
+          };
+
+          if (monster.def.attackRange >= 4.0) {
+            const dx = this.playerX - monster.x;
+            const dz = this.playerZ - monster.z;
+            const dist = Math.hypot(dx, dz) || 1;
+            this.vfx.spawnProjectile(
+              monster.x,
+              1.3,
+              monster.z,
+              dx / dist,
+              dz / dist,
+              monster.def.accentColor,
+              16,
+              monster.def.tier === 'boss' ? 1.5 : 1.0,
+              0.9,
+              () => (!this.playerDead ? { x: this.playerX, y: 1.2, z: this.playerZ } : null),
+              dealPlayerDamage
+            );
+          } else {
+            dealPlayerDamage();
+          }
+        },
+        this.world.findPath.bind(this.world),
+        (monster) => {
+          if (this.playerDead) return;
+          const floorDef = getTowerFloor(this.currentFloor);
+          const floorK = 55 * floorDef.atkMult;
+          if (monster.hp < monster.def.maxHp * 0.45 && Math.random() < 0.35) {
+            const healAmt = Math.round(monster.def.maxHp * 0.12);
+            monster.hp = Math.min(monster.def.maxHp, monster.hp + healAmt);
+            this.vfx.spawnRing(monster.x, monster.z, '#62f295', 2.4, 0.45);
+            this.spawnFloatingText(monster.x, 2.4, monster.z, `+${healAmt}`, '#62f295', false);
+            return;
+          }
+          const dmg = calculateDamage(monster.def.attack * 1.45, this.stats.defense, 0.08, 1.4, 1.0, 0, Math.random, floorK);
+          const isSlam = monster.def.bossArchetype === 'juggernaut' || Math.hypot(this.playerX - monster.x, this.playerZ - monster.z) <= 3.6;
+          const tx = isSlam ? monster.x : this.playerX;
+          const tz = isSlam ? monster.z : this.playerZ;
+          const radius = isSlam ? 4.2 : 2.4;
+          this.vfx.spawnRing(tx, tz, '#ff3b3b', radius, 0.95);
+          this.spawnFloatingText(tx, 2.2, tz, '⚠️ Né!', '#ff5555', true);
+          this.pendingTelegraphs.push({
+            timer: 0.95,
+            x: tx,
+            z: tz,
+            radius,
+            damage: dmg.amount,
+            kind: isSlam ? 'ring_slam' : 'rock_throw',
+            monster,
+          });
         }
       );
       if (mRef.isAlive()) {
@@ -1223,8 +1941,24 @@ export class Game {
     this.isoCamera.follow(this.playerX, this.playerZ, dt);
     this.lighting.followTarget(this.playerX, this.playerZ);
     this.world.updateAmbient(elapsedTime);
-    this.playerRig.halo.rotation.z = elapsedTime * 0.5;
-    this.visualEquip.updateAnimations(elapsedTime, this.playerX, this.playerZ, this.equipment);
+    const beastVisible = Boolean(this.equipment.spirit_beast) && this.beastSummoned && this.beastDeadTimer <= 0;
+    const inCombat = this.autoCombat || (this.selectedTarget !== null && this.selectedTarget.isAlive()) || this.autoCastLockTimer > 0;
+    this.playerVisual.update({
+      dt,
+      elapsedTime,
+      x: this.playerX,
+      z: this.playerZ,
+      facing: this.playerFacing,
+      moving: this.playerMoving,
+      speedRatio: this.playerSpeedRatio,
+      inCombat,
+      isDead: this.playerDead,
+      quality: this.settings.quality,
+      beastX: this.beastX,
+      beastZ: this.beastZ,
+      beastFacing: this.beastFacing,
+      beastVisible,
+    });
 
     const nowMs = performance.now();
     if (nowMs - this.lastChunkSync > 450) {
@@ -1274,7 +2008,7 @@ export class Game {
 
     // Prune expired floating combat numbers
     if (this.floatingTexts.length > 0) {
-      const cutoff = nowMs - 850;
+      const cutoff = nowMs - 950;
       this.floatingTexts = this.floatingTexts.filter((f) => f.createdAt > cutoff);
     }
 
@@ -1301,8 +2035,10 @@ export class Game {
     this.scratchProj.project(this.isoCamera.camera);
     if (this.scratchProj.z > 1) return;
 
-    const sx = (this.scratchProj.x * 0.5 + 0.5) * window.innerWidth;
-    const sy = (-this.scratchProj.y * 0.5 + 0.5) * window.innerHeight;
+    const scatterX = (Math.random() - 0.5) * 18;
+    const staggerY = -(this.floatingTexts.length % 4) * 10;
+    const sx = (this.scratchProj.x * 0.5 + 0.5) * window.innerWidth + scatterX;
+    const sy = (-this.scratchProj.y * 0.5 + 0.5) * window.innerHeight + staggerY;
     this.floatingTexts.push({
       id: this.nextFloatId++,
       text,
@@ -1312,7 +2048,7 @@ export class Game {
       isCrit,
       createdAt: performance.now(),
     });
-    if (this.floatingTexts.length > 16) {
+    if (this.floatingTexts.length > 40) {
       this.floatingTexts.shift();
     }
   }
@@ -1365,7 +2101,15 @@ export class Game {
       inventory: this.inventory.map((s) => ({ ...s })),
       equipment: { ...this.equipment },
       quests: this.quests.map((q) => ({ ...q })),
+      equippedSkills: [...this.equippedSkills],
+      skillLevels: { ...this.skillLevels },
       skillCooldowns: { ...this.skillCooldowns },
+      pillCooldown: this.pillCooldownTimer,
+      spiritBeastSummoned: this.beastSummoned,
+      spiritBeastToggleCd: this.beastToggleCd,
+      spiritBeastHp: this.beastDeadTimer > 0 ? 0 : this.beastHp,
+      spiritBeastMaxHp: this.beastMaxHp,
+      mountActive: this.mountActive,
       settings: { ...this.settings },
       minimapDots: dots,
       floatingTexts: [...this.floatingTexts],
@@ -1397,6 +2141,8 @@ export class Game {
       inventory: this.inventory.map((s) => ({ ...s })),
       equipment: { ...this.equipment },
       quests: this.quests.map((q) => ({ ...q })),
+      equippedSkills: [...this.equippedSkills],
+      skillLevels: { ...this.skillLevels },
       settings: { ...this.settings },
     };
   }
@@ -1422,8 +2168,12 @@ export class Game {
     this.settings = { ...data.settings };
     this.audio.setEnabled(this.settings.soundEnabled);
     this.qualityManager.setLevel(this.settings.quality);
+    this.vfx.setBudget(this.qualityManager.getPreset().maxParticles);
+    this.vfx.setLowQuality(this.settings.quality === 'LOW');
     this.stats = this.computeStats(data.level, data.exp, data.hp, data.mp);
-    this.visualEquip.refresh(this.equipment, this.playerRig);
+    this.skillLevels = { ...(data.skillLevels ?? {}) };
+    this.equippedSkills = resolveEquippedSkills(SKILLS, this.stats.realmTier, data.equippedSkills);
+    this.syncVisualEquipment();
   }
 
   public async saveNow(force = true): Promise<void> {
@@ -1473,6 +2223,8 @@ export class Game {
     window.removeEventListener('offline', this.onConnectivityChange);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     window.removeEventListener('pagehide', this.onPageHide);
+    this.playerVisual.dispose();
+    this.modelRegistry.dispose();
     this.resources.disposeAll();
     this.renderer.dispose();
   }

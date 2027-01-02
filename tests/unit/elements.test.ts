@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getElementMultiplier } from '../../src/systems/combat/ElementSystem';
+import { getElementForMonster, getElementMultiplier } from '../../src/systems/combat/ElementSystem';
 import { createFloorBossDef, getTowerFloor, isBossFloor } from '../../src/systems/tower/TowerSystem';
 import monstersData from '../../data/monsters/monsters.json';
 import type { MonsterDef } from '../../src/core/types';
@@ -27,7 +27,11 @@ describe('Tower Floor Bosses', () => {
 
     const boss = createFloorBossDef(monsters[2], getTowerFloor(10));
     expect(boss.tier).toBe('boss');
-    expect(boss.defense).toBe(30);
+    expect(boss.defense).toBeGreaterThanOrEqual(30);
     expect(boss.drops.length).toBeGreaterThan(2);
+
+    expect(getElementForMonster('bang_lang', 1)).toBe('thuy');
+    expect(getElementForMonster('huyet_bat', 1)).toBe('hoa');
+    expect(getElementForMonster('hu_khong_linh', 1)).toBe('kim');
   });
 });

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MaterialManager } from '../engine/MaterialManager';
 import { ResourceManager } from '../core/ResourceManager';
 import type { MonsterDef } from '../core/types';
+import { ModelRegistry } from './ModelRegistry';
 
 export interface PlayerRig {
   root: THREE.Group;
@@ -31,8 +32,112 @@ export interface MonsterRig {
 export class ProceduralModels {
   constructor(
     private readonly mats: MaterialManager,
-    private readonly resources: ResourceManager
+    private readonly resources: ResourceManager,
+    private readonly registry?: ModelRegistry
   ) {}
+
+  private buildMonsterRigFromGlb(glb: THREE.Group, def: MonsterDef): MonsterRig {
+    const root = new THREE.Group();
+    const body = new THREE.Group();
+    body.add(glb);
+    body.scale.setScalar(def.scale);
+    root.add(body);
+
+    // Collect unique MeshStandardMaterials, clone per-instance for independent hit-flash.
+    const uniqueMats: THREE.MeshStandardMaterial[] = [];
+    const matMap = new Map<string, THREE.MeshStandardMaterial>();
+    glb.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!(mesh as unknown as { isMesh?: boolean }).isMesh) return;
+      const remap = (m: THREE.Material): THREE.Material => {
+        if (!(m as unknown as { isMeshStandardMaterial?: boolean }).isMeshStandardMaterial) return m;
+        const key = m.uuid;
+        let cloned = matMap.get(key);
+        if (!cloned) {
+          cloned = (m as THREE.MeshStandardMaterial).clone();
+          matMap.set(key, cloned);
+          if (uniqueMats.length < 2) uniqueMats.push(cloned);
+        }
+        return cloned;
+      };
+      if (Array.isArray(mesh.material)) {
+        mesh.material = mesh.material.map(remap);
+      } else if (mesh.material) {
+        mesh.material = remap(mesh.material);
+      }
+    });
+
+    // Fallback materials if GLB has no MeshStandardMaterial (e.g. unlit material).
+    if (uniqueMats.length === 0) {
+      uniqueMats.push(
+        new THREE.MeshStandardMaterial({ color: def.bodyColor, roughness: 0.8 }),
+        new THREE.MeshStandardMaterial({ color: def.accentColor, emissive: def.accentColor, emissiveIntensity: 0.45 })
+      );
+    }
+
+    // Floating HP bar identical to procedural monsters
+    const barY = def.id === 'thiet_giap_yeu' || def.tier === 'boss' ? 3.55 : 1.75;
+    const hpBarBg = new THREE.Mesh(
+      this.resources.getOrCreateGeometry('hp_bg', () => new THREE.PlaneGeometry(1.15, 0.15)),
+      this.resources.getOrCreateMaterial(
+        'mat_hp_bg',
+        () => new THREE.MeshBasicMaterial({ color: '#141918', side: THREE.DoubleSide })
+      )
+    );
+    hpBarBg.position.y = barY;
+    const hpBarFill = new THREE.Mesh(
+      this.resources.getOrCreateGeometry('hp_fill', () => new THREE.PlaneGeometry(1.05, 0.09)),
+      new THREE.MeshBasicMaterial({
+        color: def.tier === 'elite' ? '#f5b841' : '#e04f4f',
+        side: THREE.DoubleSide,
+      })
+    );
+    hpBarFill.position.z = 0.01;
+    hpBarBg.add(hpBarFill);
+    hpBarBg.add(this.createMonsterNameLabel(def));
+    root.add(hpBarBg);
+
+    return { root, body, hpBarBg, hpBarFill, hitFlashMaterials: uniqueMats.slice(0, 2), baseY: 0 };
+  }
+
+  private createMonsterNameLabel(def: MonsterDef): THREE.Mesh {
+    const matKey = `monster_lbl_${def.id}_${def.level}_${def.tier}`;
+    const mat = this.resources.getOrCreateMaterial(matKey, () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 48;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const prefix = def.tier === 'boss' ? '[Boss] ' : def.tier === 'elite' ? '★ ' : '';
+        const text = `${prefix}Lv.${def.level} ${def.name}`;
+        ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(8, 12, 11, 0.92)';
+        ctx.strokeText(text, canvas.width / 2, canvas.height / 2);
+        ctx.fillStyle =
+          def.tier === 'boss' ? '#ff9be8' : def.tier === 'elite' ? '#ffd86b' : '#f2f7f4';
+        ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+    });
+
+    const labelMesh = new THREE.Mesh(
+      this.resources.getOrCreateGeometry('monster_name_plane', () => new THREE.PlaneGeometry(1.9, 0.36)),
+      mat
+    );
+    labelMesh.position.set(0, 0.25, 0);
+    return labelMesh;
+  }
 
   public createPlayerRig(): PlayerRig {
     const root = new THREE.Group();
@@ -214,6 +319,137 @@ export class ProceduralModels {
   }
 
   public createMonsterRig(def: MonsterDef): MonsterRig {
+    const glb = this.registry?.clone('monsters', def.id);
+    if (glb) return this.buildMonsterRigFromGlb(glb, def);
+    return this.createMonsterRigProcedural(def);
+  }
+
+  public createSpiritBeastRig(tier: number): THREE.Group {
+    const safeTier = Math.max(1, Math.min(7, tier));
+    const glb = this.registry?.clone('spiritBeasts', `beast_t${safeTier}`);
+    if (glb) return glb;
+
+    const root = new THREE.Group();
+    const palette = ['#a8e6cf', '#5ce1e6', '#ffd166', '#ff9f43', '#ee5253', '#a55eea', '#ffeaa7'];
+    const accentColor = palette[safeTier - 1];
+    const glow = this.mats.flatEmissive(accentColor, accentColor, 0.65);
+
+    if (safeTier <= 2) {
+      const fur = this.mats.flatStandard(safeTier === 1 ? '#e8dfd1' : '#b8f0ea', 0.8);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.66), fur);
+      body.position.y = 0.25;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.32), fur);
+      head.position.set(0, 0.44, 0.36);
+      const earL = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 4), glow);
+      earL.position.set(-0.1, 0.64, 0.34);
+      const earR = earL.clone();
+      earR.position.x = 0.1;
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.52, 6), glow);
+      tail.rotation.x = -Math.PI / 2.6;
+      tail.position.set(0, 0.34, -0.46);
+      root.add(body, head, earL, earR, tail);
+      return root;
+    }
+
+    if (safeTier <= 4) {
+      const fur = this.mats.flatStandard(safeTier === 3 ? '#f0ece1' : '#ffd59e', 0.78);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.82), fur);
+      body.position.y = 0.32;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.36), fur);
+      head.position.set(0, 0.52, 0.44);
+      const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 5), glow);
+      hornL.position.set(-0.12, 0.74, 0.44);
+      const hornR = hornL.clone();
+      hornR.position.x = 0.12;
+      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.55, 6), glow);
+      tail.rotation.x = -Math.PI / 3;
+      tail.position.set(0, 0.38, -0.52);
+      root.add(body, head, hornL, hornR, tail);
+      return root;
+    }
+
+    if (safeTier <= 6) {
+      const scaleMat = this.mats.flatStandard(safeTier === 5 ? '#d94848' : '#7b4cdb', 0.65);
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.95, 7), scaleMat);
+      torso.rotation.x = Math.PI / 2;
+      torso.position.y = 0.55;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.42), scaleMat);
+      head.position.set(0, 0.68, 0.55);
+      const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3, 5), glow);
+      hornL.position.set(-0.1, 0.88, 0.46);
+      const hornR = hornL.clone();
+      hornR.position.x = 0.1;
+      const wingGeo = new THREE.BoxGeometry(0.58, 0.04, 0.32);
+      const wingL = new THREE.Mesh(wingGeo, glow);
+      wingL.position.set(-0.42, 0.64, 0.06);
+      wingL.name = 'sb_wing_l';
+      const wingR = new THREE.Mesh(wingGeo, glow);
+      wingR.position.set(0.42, 0.64, 0.06);
+      wingR.name = 'sb_wing_r';
+      root.add(torso, head, hornL, hornR, wingL, wingR);
+      return root;
+    }
+
+    const crimson = this.mats.flatStandard('#d63838', 0.55);
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.78, 6), crimson);
+    body.rotation.x = Math.PI / 2;
+    body.position.y = 0.65;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 7, 6), glow);
+    head.position.set(0, 0.82, 0.44);
+    const wingGeo = new THREE.BoxGeometry(0.75, 0.04, 0.38);
+    const wingL = new THREE.Mesh(wingGeo, glow);
+    wingL.position.set(-0.52, 0.72, 0.02);
+    wingL.name = 'sb_wing_l';
+    const wingR = new THREE.Mesh(wingGeo, glow);
+    wingR.position.set(0.52, 0.72, 0.02);
+    wingR.name = 'sb_wing_r';
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.72, 5), glow);
+    tail.rotation.x = -Math.PI / 2.2;
+    tail.position.set(0, 0.62, -0.58);
+    root.add(body, head, wingL, wingR, tail);
+    return root;
+  }
+
+  public createNpcMesh(): THREE.Group {
+    const glb = this.registry?.clone('props', 'npc');
+    if (glb) return glb;
+    return this.createNpcMeshProcedural();
+  }
+
+  public createTree(isPeach = false): THREE.Group {
+    const glb = this.registry?.clone('props', isPeach ? 'tree_peach' : 'tree_pine');
+    if (glb) return glb;
+    return this.createTreeProcedural(isPeach);
+  }
+
+  public createRock(scale = 1): THREE.Group {
+    const glb = this.registry?.clone('props', 'rock');
+    if (glb) {
+      glb.scale.setScalar(scale);
+      return glb;
+    }
+    return this.createRockProcedural(scale);
+  }
+
+  public createPavilion(): THREE.Group {
+    const glb = this.registry?.clone('props', 'pavilion');
+    if (glb) return glb;
+    return this.createPavilionProcedural();
+  }
+
+  public createPortalGate(): THREE.Group {
+    const glb = this.registry?.clone('props', 'portal_gate');
+    if (glb) return glb;
+    return this.createPortalGateProcedural();
+  }
+
+  public createLantern(): THREE.Group {
+    const glb = this.registry?.clone('props', 'lantern');
+    if (glb) return glb;
+    return this.createLanternProcedural();
+  }
+
+  private createMonsterRigProcedural(def: MonsterDef): MonsterRig {
     const root = new THREE.Group();
     const body = new THREE.Group();
     root.add(body);
@@ -404,12 +640,13 @@ export class ProceduralModels {
     );
     hpBarFill.position.z = 0.01;
     hpBarBg.add(hpBarFill);
+    hpBarBg.add(this.createMonsterNameLabel(def));
     root.add(hpBarBg);
 
     return { root, body, hpBarBg, hpBarFill, hitFlashMaterials, baseY: 0 };
   }
 
-  public createNpcMesh(): THREE.Group {
+  private createNpcMeshProcedural(): THREE.Group {
     const group = new THREE.Group();
     const robe = this.mats.flatStandard('#e6e2cf', 0.78);
     const gold = this.mats.flatStandard('#c99a3a', 0.4, 0.5);
@@ -445,7 +682,7 @@ export class ProceduralModels {
     return group;
   }
 
-  public createTree(isPeach = false): THREE.Group {
+  private createTreeProcedural(isPeach = false): THREE.Group {
     const group = new THREE.Group();
     const trunk = new THREE.Mesh(
       this.resources.getOrCreateGeometry('env_trunk', () => new THREE.CylinderGeometry(0.2, 0.34, 2.3, 6)),
@@ -475,7 +712,7 @@ export class ProceduralModels {
     return group;
   }
 
-  public createRock(scale = 1): THREE.Group {
+  private createRockProcedural(scale = 1): THREE.Group {
     const group = new THREE.Group();
     const rock = new THREE.Mesh(
       this.resources.getOrCreateGeometry('env_rock', () => new THREE.DodecahedronGeometry(0.95, 0)),
@@ -490,7 +727,7 @@ export class ProceduralModels {
     return group;
   }
 
-  public createPavilion(): THREE.Group {
+  private createPavilionProcedural(): THREE.Group {
     const group = new THREE.Group();
     const stone = this.mats.flatStandard('#858b88', 0.9);
     const redWood = this.mats.flatStandard('#7d2b24', 0.72);
@@ -522,7 +759,7 @@ export class ProceduralModels {
     return group;
   }
 
-  public createPortalGate(): THREE.Group {
+  private createPortalGateProcedural(): THREE.Group {
     const group = new THREE.Group();
     const stone = this.mats.flatStandard('#626e6d', 0.88);
     const rune = this.mats.flatEmissive('#5cf2cb', '#2bd9b4', 0.95);
@@ -556,7 +793,7 @@ export class ProceduralModels {
     return group;
   }
 
-  public createLantern(): THREE.Group {
+  private createLanternProcedural(): THREE.Group {
     const group = new THREE.Group();
     const stone = this.mats.flatStandard('#6f7775', 0.9);
     const glow = this.mats.flatEmissive('#ffdf8a', '#f2a634', 1.1);

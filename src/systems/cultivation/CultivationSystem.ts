@@ -21,6 +21,7 @@ export interface CultivationManualDef {
   icon: string;
   iconAsset?: string;
   description: string;
+  unlockLevel?: number;
   baseCost: number;
   costGrowth: number;
   maxLevel: number;
@@ -48,6 +49,16 @@ export function createInitialCultivation(): CultivationState {
     state[m.id] = 1;
   });
   return state;
+}
+
+export function isManualUnlocked(manual: CultivationManualDef, playerLevel: number): boolean {
+  return playerLevel >= (manual.unlockLevel ?? 1);
+}
+
+export function getMaxAllowedManualLevel(manual: CultivationManualDef, playerLevel: number): number {
+  const req = manual.unlockLevel ?? 1;
+  if (playerLevel < req) return 1;
+  return Math.min(manual.maxLevel, Math.max(1, playerLevel - req + 3));
 }
 
 export function getManualUpgradeCost(manual: CultivationManualDef, currentLevel: number): number {

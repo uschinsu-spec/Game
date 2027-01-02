@@ -36,17 +36,35 @@ export function getElementMultiplier(
   return { mult: 1.0, relation: 'neutral' };
 }
 
-export function getElementForMonster(monsterId: string, floor: number): ElementType {
-  if (monsterId === 'hac_lang') return 'tho';
-  if (monsterId === 'linh_ho') return 'moc';
-  if (monsterId === 'thiet_giap_yeu') return 'kim';
-  return ELEMENT_LIST[(floor - 1) % ELEMENT_LIST.length];
+const MONSTER_ELEMENTS: Record<string, ElementType> = {
+  hac_lang: 'tho',
+  linh_ho: 'moc',
+  thiet_giap_yeu: 'kim',
+  bang_lang: 'thuy',
+  huyet_bat: 'hoa',
+  huyet_ma: 'hoa',
+  hu_khong_linh: 'kim',
+  co_vuc_thu: 'tho',
+};
+
+export function getElementForMonster(
+  monsterId: string,
+  floor: number,
+  explicitElement?: ElementType
+): ElementType {
+  if (explicitElement) return explicitElement;
+  return MONSTER_ELEMENTS[monsterId] ?? ELEMENT_LIST[(floor - 1) % ELEMENT_LIST.length];
 }
 
-export function getElementForSkill(skillId: string, fallback: ElementType): ElementType {
-  if (skillId === 'ngu_kiem_thuat') return 'kim';
-  if (skillId === 'thanh_lien_tran') return 'moc';
-  if (skillId === 'loi_dong_thien') return 'hoa';
-  if (skillId === 'hoi_xuan_phap') return 'thuy';
+import type { SkillDef } from '../../core/types';
+
+export function getElementForSkill(skillOrId: SkillDef | string, fallback: ElementType): ElementType {
+  if (typeof skillOrId !== 'string') {
+    return skillOrId.element ?? fallback;
+  }
+  if (skillOrId === 'ngu_kiem_thuat') return 'kim';
+  if (skillOrId === 'thanh_lien_tran') return 'moc';
+  if (skillOrId === 'loi_dong_thien') return 'hoa';
+  if (skillOrId === 'hoi_xuan_phap') return 'thuy';
   return fallback;
 }

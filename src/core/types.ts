@@ -86,7 +86,21 @@ export interface EquipmentState {
   mount: string | null;
 }
 
-export type SkillTargetType = 'single_enemy' | 'aoe_around_player' | 'self_heal' | 'aoe_target';
+export type SkillTargetType = 'single_enemy' | 'aoe_target' | 'line' | 'self_heal' | 'buff';
+
+export type SkillProjectileType = 'homing' | 'straight' | 'ground_aoe' | 'instant';
+
+export type SkillVfxType =
+  | 'sword_wave'
+  | 'lotus_ring'
+  | 'heal_aura'
+  | 'thunder_bolt'
+  | 'fire_orb'
+  | 'ice_shard'
+  | 'wind_blade'
+  | 'earth_spike'
+  | 'holy_arrow'
+  | 'void_beam';
 
 export interface SkillDef {
   id: string;
@@ -101,9 +115,23 @@ export interface SkillDef {
   manaCost: number;
   targetType: SkillTargetType;
   animation: string;
-  vfxType: 'sword_wave' | 'lotus_ring' | 'heal_aura' | 'thunder_bolt';
+  vfxType: SkillVfxType;
   color: string;
   aoeRadius: number;
+  element?: ElementType;
+  projectileType?: SkillProjectileType;
+  projectileSpeed?: number;
+  projectileCount?: number;
+  spreadDeg?: number;
+  pierceCount?: number;
+  hitRadius?: number;
+  explodeRadius?: number;
+  chainCount?: number;
+  chainRange?: number;
+  castDelay?: number;
+  unlockRealm?: number;
+  buffDuration?: number;
+  buffDamageReducePct?: number;
 }
 
 export interface MonsterDropDef {
@@ -112,10 +140,13 @@ export interface MonsterDropDef {
   quantity: number;
 }
 
+export type BossArchetype = 'swift' | 'summoner' | 'ranged' | 'juggernaut';
+
 export interface MonsterDef {
   id: string;
   name: string;
   tier: 'normal' | 'elite' | 'boss';
+  bossArchetype?: BossArchetype;
   realmTier?: number;
   element?: ElementType;
   level: number;
@@ -244,7 +275,9 @@ export interface SaveDataV1 {
   inventory: InventorySlot[];
   equipment: EquipmentState;
   quests: QuestProgress[];
+  equippedSkills?: string[];
+  skillLevels?: Record<string, number>;
   settings: GameSettings;
 }
 
-export type ActivePanel = 'none' | 'inventory' | 'character' | 'quests' | 'shop' | 'tower' | 'cultivation' | 'settings';
+export type ActivePanel = 'none' | 'inventory' | 'character' | 'skills' | 'quests' | 'shop' | 'tower' | 'cultivation' | 'settings';
