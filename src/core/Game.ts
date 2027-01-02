@@ -8,7 +8,8 @@ import { GameLoop } from './GameLoop';
 import { ResourceManager } from './ResourceManager';
 import { SceneManager } from './SceneManager';
 import { ProceduralModels } from '../assets/ProceduralModels';
-import { ModelRegistry } from '../assets/ModelRegistry';
+import { ModelRegistry, type AssetCategory, type AssetTarget } from '../assets/ModelRegistry';
+import { ASSET_MANIFEST } from '../assets/assetManifest';
 import { PlayerVisualController } from '../player/PlayerVisualController';
 import type {
   ActivePanel,
@@ -256,41 +257,85 @@ export class Game {
   }
 
   public async init(onProgress: (pct: number, status: string) => void): Promise<void> {
-    onProgress(20, 'Đang kiểm tra tài nguyên 3D...');
-    await this.modelRegistry.preload();
+    onProgress(10, 'Đang đọc dữ liệu lưu IndexedDB...');
+    const loadRes = await this.saveManager.loadResult();
+    let initialSave: SaveDataV1;
+    if (loadRes.status === 'ok') {
+      initialSave = loadRes.data;
+    } else if (loadRes.status === 'error') {
+      this.saveBlockedOnError = true;
+      initialSave = createDefaultSave(this.settings.quality);
+      this.showToast('Lỗi đọc dữ liệu lưu! Đã tạm khóa tự động ghi đè để bảo vệ save.');
+    } else {
+      initialSave = createDefaultSave(this.settings.quality);
+    }
+
+    const criticalTargets = this.collectCriticalAssets(initialSave);
+    onProgress(15, `Đang tải tài nguyên 3D thiết yếu (0/${criticalTargets.length})...`);
+    await this.modelRegistry.preloadKeys(
+      criticalTargets,
+      (loaded, total) => {
+        const pct = 15 + Math.round((loaded / Math.max(1, total)) * 65);
+        onProgress(pct, `Đang tải mô hình 3D (${loaded}/${total})...`);
+      },
+      6
+    );
+
+    onProgress(82, 'Đang dựng bản đồ Thanh Vân Sơn...');
     this.world.rebuild();
     if (this.modelRegistry.has('player', 'base')) {
       this.playerVisual.dispose();
       this.playerVisual = new PlayerVisualController(this.sceneManager.scene, this.models, this.modelRegistry);
     }
 
-    onProgress(40, 'Đang tải bản đồ Thanh Vân Sơn...');
-    await this.sleep(90);
+    this.applySaveData(initialSave);
 
-    onProgress(65, 'Đang đọc dữ liệu lưu IndexedDB...');
-    const loadRes = await this.saveManager.loadResult();
-    if (loadRes.status === 'ok') {
-      this.applySaveData(loadRes.data);
-    } else if (loadRes.status === 'error') {
-      this.saveBlockedOnError = true;
-      const def = createDefaultSave(this.settings.quality);
-      this.applySaveData(def);
-      this.showToast('Lỗi đọc dữ liệu lưu! Đã tạm khóa tự động ghi đè để bảo vệ save.');
-    } else {
-      const def = createDefaultSave(this.settings.quality);
-      this.applySaveData(def);
-    }
-
-    onProgress(90, 'Đang tối ưu đồ họa di động...');
+    onProgress(92, 'Đang tối ưu đồ họa di động...');
     this.world.updateChunksAround(this.playerX, this.playerZ, this.qualityManager.getPreset().viewDistance);
     this.isoCamera.snapTo(this.playerX, this.playerZ);
     this.lighting.followTarget(this.playerX, this.playerZ);
     this.syncUI(true);
 
     onProgress(100, 'Hoàn tất! Khai mở tiên lộ...');
-    await this.sleep(160);
+    await this.sleep(50);
     useGameStore.getState().setStatePartial({ ready: true });
     this.loop.start();
+
+    // Preload non-critical assets (higher-tier gear, other floors' monsters) in the background
+    void this.modelRegistry.preloadRemaining(3);
+  }
+
+  private collectCriticalAssets(saveData: SaveDataV1): AssetTarget[] {
+    const targets: AssetTarget[] = [{ category: 'player', key: 'base' }];
+
+    for (const propKey of Object.keys(ASSET_MANIFEST.props)) {
+      targets.push({ category: 'props', key: propKey });
+    }
+
+    const floorDef = getTowerFloor(saveData.currentFloor ?? 1);
+    for (const monsterId of floorDef.monsterIds) {
+      targets.push({ category: 'monsters', key: monsterId });
+    }
+
+    const eq = saveData.equipment;
+    if (eq) {
+      const equipPairs: Array<[AssetCategory, string | null | undefined]> = [
+        ['outfits', eq.weapon],
+        ['outfits', eq.helmet],
+        ['outfits', eq.armor],
+        ['outfits', eq.boots],
+        ['accessories', eq.necklace],
+        ['accessories', eq.ring],
+        ['artifacts', eq.artifact],
+        ['mounts', eq.mount],
+        ['spiritBeasts', eq.spirit_beast],
+      ];
+      for (const [category, key] of equipPairs) {
+        if (key) targets.push({ category, key });
+      }
+    }
+
+    return targets;
   }
 
   private sleep(ms: number): Promise<void> {
@@ -596,10 +641,36 @@ export class Game {
   }
 
   private syncVisualEquipment(): void {
-    this.playerVisual.syncEquipment({
+    const activeEquip: EquipmentState = {
       ...this.equipment,
       mount: this.mountActive ? this.equipment.mount : null,
-    });
+    };
+    this.playerVisual.syncEquipment(activeEquip);
+
+    // If any equipped GLB hasn't been background-loaded yet, fetch it on demand and refresh visuals.
+    const pendingPairs: Array<[AssetCategory, string | null | undefined]> = [
+      ['outfits', activeEquip.weapon],
+      ['outfits', activeEquip.helmet],
+      ['outfits', activeEquip.armor],
+      ['outfits', activeEquip.boots],
+      ['accessories', activeEquip.necklace],
+      ['accessories', activeEquip.ring],
+      ['artifacts', activeEquip.artifact],
+      ['mounts', activeEquip.mount],
+      ['spiritBeasts', activeEquip.spirit_beast],
+    ];
+    for (const [category, key] of pendingPairs) {
+      if (key && this.modelRegistry.hasManifestEntry(category, key) && !this.modelRegistry.has(category, key)) {
+        void this.modelRegistry.loadOne(category, key).then((loaded) => {
+          if (loaded) {
+            this.playerVisual.syncEquipment({
+              ...this.equipment,
+              mount: this.mountActive ? this.equipment.mount : null,
+            });
+          }
+        });
+      }
+    }
   }
 
   public toggleSpiritBeast(): void {

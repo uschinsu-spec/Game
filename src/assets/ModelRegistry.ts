@@ -5,6 +5,16 @@ import { ASSET_MANIFEST, resolveAssetUrl } from './assetManifest';
 
 export type AssetCategory = keyof typeof ASSET_MANIFEST;
 
+export interface AssetTarget {
+  category: AssetCategory;
+  key: string;
+}
+
+interface AssetJob extends AssetTarget {
+  url: string;
+  label: string;
+}
+
 export interface ModelTemplate {
   scene: THREE.Group;
   animations: THREE.AnimationClip[];
@@ -29,6 +39,7 @@ export class ModelRegistry {
   private readonly loader = new GLTFLoader();
   private readonly templates = new Map<string, ModelTemplate>();
   private readonly failed = new Set<string>();
+  private readonly inFlight = new Map<string, Promise<boolean>>();
 
   public getTemplate(category: AssetCategory, key: string): ModelTemplate | null {
     return this.templates.get(`${category}:${key}`) ?? null;
@@ -38,13 +49,55 @@ export class ModelRegistry {
     return this.templates.has(`${category}:${key}`);
   }
 
+  public hasManifestEntry(category: AssetCategory, key: string): boolean {
+    const bucket = ASSET_MANIFEST[category] as Record<string, string> | undefined;
+    const rawPath = bucket?.[key];
+    return Boolean(rawPath && rawPath.trim());
+  }
+
   /**
-   * Preload all non-empty manifest entries. Never throws; failures are logged and skipped.
+   * Load a single GLB asset on demand with in-flight deduplication.
    */
-  public async preload(
-    onProgress?: (loaded: number, total: number, label: string) => void
-  ): Promise<void> {
-    const jobs: Array<{ category: AssetCategory; key: string; url: string; label: string }> = [];
+  public loadOne(category: AssetCategory, key: string): Promise<boolean> {
+    const id = `${category}:${key}`;
+    if (this.templates.has(id)) return Promise.resolve(true);
+    if (this.failed.has(id)) return Promise.resolve(false);
+
+    const pending = this.inFlight.get(id);
+    if (pending) return pending;
+
+    const bucket = ASSET_MANIFEST[category] as Record<string, string> | undefined;
+    const rawPath = bucket?.[key];
+    if (!rawPath || !rawPath.trim()) return Promise.resolve(false);
+
+    const url = resolveAssetUrl(rawPath);
+    const label = `${category}/${key}`;
+    const task = this.loader
+      .loadAsync(url)
+      .then((gltf) => {
+        const scene = gltf.scene as THREE.Group;
+        this.prepareTemplateScene(scene);
+        this.templates.set(id, {
+          scene,
+          animations: (gltf.animations ?? []).slice(),
+        });
+        return true;
+      })
+      .catch((err) => {
+        this.failed.add(id);
+        console.warn(`[ModelRegistry] Failed to load ${label} (${url})`, err);
+        return false;
+      })
+      .finally(() => {
+        this.inFlight.delete(id);
+      });
+
+    this.inFlight.set(id, task);
+    return task;
+  }
+
+  private collectAllJobs(): AssetJob[] {
+    const jobs: AssetJob[] = [];
     (Object.keys(ASSET_MANIFEST) as AssetCategory[]).forEach((category) => {
       const bucket = ASSET_MANIFEST[category] as Record<string, string>;
       for (const [key, rawPath] of Object.entries(bucket)) {
@@ -52,32 +105,83 @@ export class ModelRegistry {
         jobs.push({ category, key, url: resolveAssetUrl(rawPath), label: `${category}/${key}` });
       }
     });
+    return jobs;
+  }
 
+  private async runPool(
+    jobs: AssetJob[],
+    concurrency: number,
+    onProgress?: (loaded: number, total: number, label: string) => void
+  ): Promise<void> {
     const total = jobs.length;
-    let loaded = 0;
     if (total === 0) {
       onProgress?.(1, 1, 'No GLB assets configured (using procedural models)');
       return;
     }
 
-    for (const job of jobs) {
-      try {
-        const gltf = await this.loader.loadAsync(job.url);
-        const scene = gltf.scene as THREE.Group;
-        this.prepareTemplateScene(scene);
-        this.templates.set(`${job.category}:${job.key}`, {
-          scene,
-          animations: (gltf.animations ?? []).slice(),
-        });
-      } catch (err) {
-        this.failed.add(`${job.category}:${job.key}`);
-        // Keep going so one bad asset does not block the game.
-        console.warn(`[ModelRegistry] Failed to load ${job.label} (${job.url})`, err);
-      } finally {
+    let loaded = 0;
+    let nextIdx = 0;
+    const workerCount = Math.max(1, Math.min(concurrency, total));
+
+    const worker = async () => {
+      while (nextIdx < total) {
+        const job = jobs[nextIdx++];
+        await this.loadOne(job.category, job.key);
         loaded += 1;
         onProgress?.(loaded, total, job.label);
       }
+    };
+
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  }
+
+  /**
+   * Preload a specific subset of manifest entries in parallel.
+   */
+  public async preloadKeys(
+    targets: AssetTarget[],
+    onProgress?: (loaded: number, total: number, label: string) => void,
+    concurrency = 6
+  ): Promise<void> {
+    const seen = new Set<string>();
+    const jobs: AssetJob[] = [];
+    for (const target of targets) {
+      const id = `${target.category}:${target.key}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const bucket = ASSET_MANIFEST[target.category] as Record<string, string> | undefined;
+      const rawPath = bucket?.[target.key];
+      if (!rawPath || !rawPath.trim()) continue;
+      jobs.push({
+        category: target.category,
+        key: target.key,
+        url: resolveAssetUrl(rawPath),
+        label: `${target.category}/${target.key}`,
+      });
     }
+    await this.runPool(jobs, concurrency, onProgress);
+  }
+
+  /**
+   * Preload remaining manifest entries in the background without blocking startup.
+   */
+  public async preloadRemaining(concurrency = 3): Promise<void> {
+    const jobs = this.collectAllJobs().filter((job) => {
+      const id = `${job.category}:${job.key}`;
+      return !this.templates.has(id) && !this.failed.has(id) && !this.inFlight.has(id);
+    });
+    if (jobs.length === 0) return;
+    await this.runPool(jobs, concurrency);
+  }
+
+  /**
+   * Preload all non-empty manifest entries in parallel. Never throws; failures are logged and skipped.
+   */
+  public async preload(
+    onProgress?: (loaded: number, total: number, label: string) => void,
+    concurrency = 6
+  ): Promise<void> {
+    await this.runPool(this.collectAllJobs(), concurrency, onProgress);
   }
 
   /**
@@ -226,5 +330,6 @@ export class ModelRegistry {
     });
     this.templates.clear();
     this.failed.clear();
+    this.inFlight.clear();
   }
 }

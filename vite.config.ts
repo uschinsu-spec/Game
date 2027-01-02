@@ -28,6 +28,15 @@ function precacheSwPlugin(): Plugin {
           } else {
             const rel = './' + path.relative(distDir, full).replace(/\\/g, '/');
             if (rel === './sw.js' || rel.endsWith('.map')) continue;
+            // Only precache the core app shell (HTML, manifest, app icon, JS/CSS bundles).
+            // GLB models and item SVG icons are cached at runtime by sw.js when fetched.
+            const isAppShell =
+              rel === './index.html' ||
+              rel === './manifest.webmanifest' ||
+              rel === './icons/icon.svg' ||
+              rel.endsWith('.js') ||
+              rel.endsWith('.css');
+            if (!isAppShell) continue;
             assets.push(rel);
           }
         }
