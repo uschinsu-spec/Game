@@ -107,7 +107,7 @@ export class PlayerAnimationStateMachine {
       return;
     }
 
-    if (Math.abs(turnDelta) > 0.08) {
+    if (Math.abs(turnDelta) > 0.28) {
       this.requestState(turnDelta > 0 ? 'TurnLeft' : 'TurnRight');
       return;
     }

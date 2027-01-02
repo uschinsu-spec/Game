@@ -1,5 +1,5 @@
 import type { MonsterAIState, MonsterDef } from '../../core/types';
-import type { MonsterRig } from '../../assets/ProceduralModels';
+import type { MonsterAnimState, MonsterRig } from '../../assets/ProceduralModels';
 import type { GridPoint } from '../../world/Pathfinder';
 
 export class MonsterEntity {
@@ -20,6 +20,10 @@ export class MonsterEntity {
   public patrolTargetX: number;
   public patrolTargetZ: number;
   public animPhase = Math.random() * Math.PI * 2;
+  public animState: MonsterAnimState = 'idle';
+  private attackAnimTimer = 0;
+  private spellAnimTimer = 0;
+  private activeGlbState: MonsterAnimState | null = null;
   private lastAiTick = 0;
   private pathWaypoints: GridPoint[] = [];
   private pathRecalcTimer = 0;
@@ -113,10 +117,9 @@ export class MonsterEntity {
     this.attackTimer = Math.max(0, this.attackTimer - dt);
     this.specialTimer = Math.max(0, this.specialTimer - dt);
     this.pathRecalcTimer = Math.max(0, this.pathRecalcTimer - dt);
-    this.animPhase += dt * (this.state === 'CHASE' ? 10 : 3.2);
-
-    // Subtle idle/walk bob animation
-    this.rig.body.position.y = Math.abs(Math.sin(this.animPhase)) * (this.state === 'CHASE' ? 0.12 : 0.04);
+    this.attackAnimTimer = Math.max(0, this.attackAnimTimer - dt);
+    this.spellAnimTimer = Math.max(0, this.spellAnimTimer - dt);
+    this.animPhase += dt * (this.state === 'CHASE' ? 10 : this.state === 'PATROL' ? 6.2 : 2.8);
 
     if (nowMs - this.lastAiTick >= aiIntervalMs) {
       this.lastAiTick = nowMs;
@@ -178,14 +181,199 @@ export class MonsterEntity {
         this.specialTimer <= 0
       ) {
         this.specialTimer = this.def.tier === 'boss' ? 5.2 : 7.0;
+        this.spellAnimTimer = 0.62;
         onSpecialSkill(this);
       } else if (this.attackTimer <= 0) {
         this.attackTimer = this.def.attackCooldown;
+        if (this.def.attackRange >= 4.0) {
+          this.spellAnimTimer = 0.52;
+        } else {
+          this.attackAnimTimer = 0.42;
+        }
         onAttackPlayer(this);
       }
     }
 
+    this.updateAnimation(dt);
     this.rig.root.position.set(this.x, 0, this.z);
+  }
+
+  private updateAnimation(dt: number): void {
+    const nextState: MonsterAnimState =
+      this.spellAnimTimer > 0
+        ? 'spell'
+        : this.attackAnimTimer > 0
+          ? 'attack'
+          : this.state === 'CHASE' || this.state === 'PATROL'
+            ? 'walk'
+            : 'idle';
+    this.animState = nextState;
+
+    // GLB AnimationMixer path
+    if (this.rig.mixer && this.rig.actions) {
+      this.rig.mixer.update(dt);
+      if (this.activeGlbState !== nextState) {
+        const nextAction =
+          this.rig.actions[nextState] ??
+          (nextState === 'spell' ? this.rig.actions.attack : undefined) ??
+          this.rig.actions.idle;
+        const prevAction = this.activeGlbState ? this.rig.actions[this.activeGlbState] : undefined;
+        if (nextAction && nextAction !== prevAction) {
+          prevAction?.fadeOut(0.15);
+          nextAction.reset().fadeIn(0.15).play();
+        }
+        this.activeGlbState = nextState;
+      }
+      return;
+    }
+
+    const parts = this.rig.parts;
+    const damp = Math.max(0, 1 - dt * 12);
+    const floatBase = parts?.isFloating ? 0.22 : 0;
+
+    if (nextState === 'spell') {
+      const dur = this.def.attackRange >= 4.0 ? 0.52 : 0.62;
+      const p = Math.min(1, Math.max(0, 1 - this.spellAnimTimer / dur));
+      const arc = Math.sin(p * Math.PI);
+      this.rig.body.position.y = floatBase + arc * 0.28;
+      this.rig.body.rotation.x = -arc * 0.16;
+      if (parts) {
+        if (parts.head) parts.head.rotation.x = -arc * 0.24;
+        if (parts.leftArm) {
+          parts.leftArm.rotation.x = -arc * 2.05;
+          parts.leftArm.rotation.z = -arc * 0.35;
+        }
+        if (parts.rightArm) {
+          parts.rightArm.rotation.x = -arc * 2.05;
+          parts.rightArm.rotation.z = arc * 0.35;
+        }
+        if (parts.wings && parts.wings.length >= 2) {
+          const flap = Math.sin(this.animPhase * 3.5) * 0.55;
+          parts.wings[0].rotation.z = flap;
+          parts.wings[1].rotation.z = -flap;
+        }
+        if (parts.segments) {
+          for (let i = 0; i < parts.segments.length; i++) {
+            parts.segments[i].position.x = Math.sin(this.animPhase * 2.2 - i * 0.85) * 0.14;
+          }
+        }
+        if (parts.core) {
+          parts.core.rotation.y += dt * 10;
+          parts.core.scale.setScalar(1 + arc * 0.35);
+        }
+        for (let i = 0; i < parts.legs.length; i++) parts.legs[i].rotation.x *= damp;
+      }
+      return;
+    }
+
+    if (nextState === 'attack') {
+      const p = Math.min(1, Math.max(0, 1 - this.attackAnimTimer / 0.42));
+      const arc = Math.sin(p * Math.PI);
+      this.rig.body.position.y = floatBase + arc * 0.18;
+      this.rig.body.rotation.x = arc * 0.28;
+      if (parts) {
+        if (parts.head) parts.head.rotation.x = arc * 0.24;
+        if (parts.leftArm) {
+          parts.leftArm.rotation.x = -arc * 1.25;
+          parts.leftArm.rotation.z *= damp;
+        }
+        if (parts.rightArm) {
+          parts.rightArm.rotation.x = -arc * 1.55;
+          parts.rightArm.rotation.z *= damp;
+        }
+        if (parts.wings && parts.wings.length >= 2) {
+          parts.wings[0].rotation.z = -arc * 0.65;
+          parts.wings[1].rotation.z = arc * 0.65;
+        }
+        if (parts.legs.length >= 2) {
+          parts.legs[0].rotation.x = -arc * 0.45;
+          parts.legs[1].rotation.x = arc * 0.35;
+        }
+      }
+      return;
+    }
+
+    if (nextState === 'walk') {
+      const isChase = this.state === 'CHASE';
+      const stride = Math.sin(this.animPhase);
+      this.rig.body.position.y = floatBase + Math.abs(stride) * (isChase ? 0.13 : 0.06);
+      this.rig.body.rotation.x = isChase ? 0.1 : 0.04;
+      if (parts) {
+        const swing = stride * (isChase ? 0.58 : 0.36);
+        for (let i = 0; i < parts.legs.length; i++) {
+          const sign = i % 2 === 0 ? 1 : -1;
+          parts.legs[i].rotation.x = swing * sign;
+        }
+        if (parts.leftArm) {
+          parts.leftArm.rotation.x = -swing * 0.5;
+          parts.leftArm.rotation.z *= damp;
+        }
+        if (parts.rightArm) {
+          parts.rightArm.rotation.x = swing * 0.5;
+          parts.rightArm.rotation.z *= damp;
+        }
+        if (parts.wings && parts.wings.length >= 2) {
+          const flap = Math.sin(this.animPhase * 1.6) * (isChase ? 0.45 : 0.28);
+          parts.wings[0].rotation.z = flap;
+          parts.wings[1].rotation.z = -flap;
+        }
+        if (parts.segments) {
+          for (let i = 0; i < parts.segments.length; i++) {
+            parts.segments[i].position.x = Math.sin(this.animPhase * 1.1 - i * 0.9) * 0.16;
+          }
+        }
+        if (parts.head) {
+          parts.head.rotation.x *= damp;
+          parts.head.rotation.y = Math.sin(this.animPhase * 0.5) * 0.06;
+        }
+        for (let i = 0; i < parts.tails.length; i++) {
+          parts.tails[i].rotation.z = Math.sin(this.animPhase * 1.3 + i) * 0.25;
+        }
+        if (parts.core) {
+          parts.core.rotation.y += dt * 2.2;
+          parts.core.scale.setScalar(1);
+        }
+      }
+      return;
+    }
+
+    // Idle breathing & subtle motion
+    const breathe = Math.sin(this.animPhase);
+    this.rig.body.position.y = floatBase + breathe * 0.04;
+    this.rig.body.rotation.x *= damp;
+    if (parts) {
+      if (parts.torso) parts.torso.scale.y = 1 + breathe * 0.025;
+      if (parts.head) {
+        parts.head.rotation.y = Math.sin(this.animPhase * 0.55) * 0.12;
+        parts.head.rotation.x = breathe * 0.04;
+      }
+      for (let i = 0; i < parts.legs.length; i++) parts.legs[i].rotation.x *= damp;
+      if (parts.leftArm) {
+        parts.leftArm.rotation.x *= damp;
+        parts.leftArm.rotation.z *= damp;
+      }
+      if (parts.rightArm) {
+        parts.rightArm.rotation.x *= damp;
+        parts.rightArm.rotation.z *= damp;
+      }
+      if (parts.wings && parts.wings.length >= 2) {
+        const flap = Math.sin(this.animPhase * 1.2) * 0.18;
+        parts.wings[0].rotation.z = flap;
+        parts.wings[1].rotation.z = -flap;
+      }
+      if (parts.segments) {
+        for (let i = 0; i < parts.segments.length; i++) {
+          parts.segments[i].position.x = Math.sin(this.animPhase * 0.7 - i * 0.8) * 0.07;
+        }
+      }
+      for (let i = 0; i < parts.tails.length; i++) {
+        parts.tails[i].rotation.z = Math.sin(this.animPhase * 0.9 + i) * 0.14;
+      }
+      if (parts.core) {
+        parts.core.rotation.y += dt * 1.4;
+        parts.core.scale.setScalar(1);
+      }
+    }
   }
 
   private moveToward(tx: number, tz: number, speed: number, dt: number): number {
@@ -205,6 +393,9 @@ export class MonsterEntity {
     this.z = this.spawnZ;
     this.hp = this.def.maxHp;
     this.state = 'IDLE';
+    this.animState = 'idle';
+    this.attackAnimTimer = 0;
+    this.spellAnimTimer = 0;
     this.stateTimer = 1.5;
     this.hitFlashTimer = 0;
     this.rig.root.visible = true;

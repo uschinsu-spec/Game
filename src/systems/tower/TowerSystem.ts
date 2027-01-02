@@ -209,6 +209,7 @@ export function createFloorBossDef(base: MonsterDef, floorDef: TowerFloorDef): M
       { itemId: `weapon_t${rTier}`, chance: 0.65, quantity: 1 },
       { itemId: `artifact_t${rTier}`, chance: 0.55, quantity: 1 },
       { itemId: `mount_t${rTier}`, chance: 0.35, quantity: 1 },
+      { itemId: `mount_pb_t${rTier}`, chance: 0.35, quantity: 1 },
       { itemId: `dan_exp_${['luyen_khi','truc_co','kim_dan','nguyen_anh','hoa_than','luyen_hu','dai_thua'][rTier - 1]}`, chance: 1.0, quantity: 2 },
     ],
   };

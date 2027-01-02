@@ -76,7 +76,7 @@ export class PlayerMountController {
         seatFacingOffset: 0,
       };
     } else {
-      const rig = this.models.createMountRig(tier);
+      const rig = this.models.createMountRig(tier, mountItemId);
       this.mountRoot = rig.root;
       const seat = new THREE.Group();
       seat.name = 'RideSeat';
@@ -108,10 +108,10 @@ export class PlayerMountController {
     this.equippedMountId = null;
   }
 
-  public update(elapsedTime: number, facing: number, moving: boolean): void {
+  public update(elapsedTime: number, _facing: number, moving: boolean): void {
     if (!this.mountRoot || !this.config) return;
 
-    this.mountRoot.rotation.y = facing + this.config.seatFacingOffset;
+    this.mountRoot.rotation.y = this.config.seatFacingOffset;
     const hoverAmp = this.config.isFlying ? 0.14 : moving ? 0.04 : 0;
     const hoverFreq = this.config.isFlying ? 3.0 : 8.0;
     this.mountRoot.position.y = hoverAmp > 0 ? Math.sin(elapsedTime * hoverFreq) * hoverAmp : 0;
@@ -126,6 +126,8 @@ export class PlayerMountController {
 
     const sRing = this.mountRoot.getObjectByName('spin_ring');
     if (sRing) sRing.rotation.z = elapsedTime * 1.4;
+    const sRing2 = this.mountRoot.getObjectByName('spin_ring_2');
+    if (sRing2) sRing2.rotation.z = -elapsedTime * 1.05;
   }
 
   public dispose(): void {

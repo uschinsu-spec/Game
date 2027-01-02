@@ -18,6 +18,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export function findRustBlenderExe() {
   const candidates = [
@@ -53,10 +54,35 @@ export function cleanCode(src) {
   return src.replace(/^\uFEFF/, '').replace(/\uFEFF/g, '');
 }
 
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) main();
+
+function main() {
 const args = process.argv.slice(2);
 if (args.length === 0 || args[0] === '--help' || args[0] === '-h') {
-  console.log('Usage: node scripts/blender-mcp-call.mjs [--no-launch] [--exec off|guarded|full] [--blender <path>] [--pid <pid>] [--save <png>] [--sync] [--verbose] (--py <code> | --py-file <path> | --op <json> | --op-file <path> | ping)');
+  console.log('Usage: node scripts/blender-mcp-call.mjs [--no-launch] [--exec off|guarded|full] [--blender <path>] [--pid <pid>] [--save <png>] [--sync] [--verbose] (--py <code> | --py-file <path> | --op <json> | --op-file <path> | ping | doctor)');
   process.exit(args.length === 0 ? 2 : 0);
+}
+
+if (args[0] === 'doctor') {
+  const exePath = findRustBlenderExe();
+  const blenderPath = findBlenderExe();
+  console.log(`rust-blender-mcp: ${exePath}`);
+  console.log(`blender:          ${blenderPath}`);
+  const doc = spawnSync(exePath, ['doctor'], { encoding: 'utf8', windowsHide: true });
+  if (doc.stdout) process.stdout.write(doc.stdout);
+  if (doc.stderr) process.stderr.write(doc.stderr);
+  if (doc.error) {
+    console.error(doc.error.message);
+    process.exit(1);
+  }
+  if (!fs.existsSync(blenderPath)) {
+    console.error(`[ERROR] blender.exe not found at ${blenderPath} (set BLENDER_PATH)`);
+    process.exit(1);
+  }
+  process.exit(doc.status ?? 1);
 }
 
 const extraFlags = [];
@@ -149,3 +175,4 @@ if (res.status === 0 && doSync) {
 }
 
 process.exit(res.status ?? 1);
+}

@@ -1272,5 +1272,117 @@
     "gainExp": 28000,
     "price": 9800,
     "stackable": true
+  },
+  {
+    "id": "mount_pb_t1",
+    "name": "Thanh Liên Bảo Tọa",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 1,
+    "rarity": "uncommon",
+    "icon": "🪷",
+    "description": "Pháp bảo cưỡi Luyện Khí: đóa thanh liên ngưng tụ linh thú chi khí, nâng người phi hành.",
+    "stats": {
+      "moveSpeed": 1.5,
+      "maxHp": 320,
+      "defense": 20
+    },
+    "price": 380
+  },
+  {
+    "id": "mount_pb_t2",
+    "name": "Tử Kim Hồ Lô",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 2,
+    "rarity": "uncommon",
+    "icon": "🍶",
+    "description": "Pháp bảo cưỡi Trúc Cơ: bảo hồ lô phong ấn tinh hoa linh thú, cưỡi vân đạp gió.",
+    "stats": {
+      "moveSpeed": 1.85,
+      "maxHp": 920,
+      "defense": 55
+    },
+    "price": 950
+  },
+  {
+    "id": "mount_pb_t3",
+    "name": "Bát Quái Linh Bàn",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 3,
+    "rarity": "rare",
+    "icon": "☸️",
+    "description": "Pháp bảo cưỡi Kim Đan: trận bàn bát quái xoay chuyển càn khôn, phi hành cực nhanh.",
+    "stats": {
+      "moveSpeed": 2.2,
+      "maxHp": 2450,
+      "defense": 145
+    },
+    "price": 2400
+  },
+  {
+    "id": "mount_pb_t4",
+    "name": "Chu Tước Hỏa Luân",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 4,
+    "rarity": "rare",
+    "icon": "🛞",
+    "description": "Pháp bảo cưỡi Nguyên Anh: phong hỏa luân mang linh hồn Chu Tước, lướt gió như điện.",
+    "stats": {
+      "moveSpeed": 2.55,
+      "maxHp": 6400,
+      "defense": 360
+    },
+    "price": 6200
+  },
+  {
+    "id": "mount_pb_t5",
+    "name": "Huyền Vũ Quy Đỉnh",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 5,
+    "rarity": "epic",
+    "icon": "🐢",
+    "description": "Pháp bảo cưỡi Hóa Thần: thần đỉnh khắc trận Huyền Vũ trấn thủ, hộ thân cực mạnh.",
+    "stats": {
+      "moveSpeed": 2.85,
+      "maxHp": 15800,
+      "defense": 880
+    },
+    "price": 16500
+  },
+  {
+    "id": "mount_pb_t6",
+    "name": "Thanh Long Vân Chu",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 6,
+    "rarity": "epic",
+    "icon": "🐉",
+    "description": "Pháp bảo cưỡi Luyện Hư: phi thuyền đầu Thanh Long ngự trên mây mù cửu thiên.",
+    "stats": {
+      "moveSpeed": 3.15,
+      "maxHp": 36500,
+      "defense": 2050
+    },
+    "price": 45000
+  },
+  {
+    "id": "mount_pb_t7",
+    "name": "Hỗn Độn Đạo Chung",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 7,
+    "rarity": "legendary",
+    "icon": "🔔",
+    "description": "Pháp bảo cưỡi Đại Thừa: thái cổ thần chung ngưng tụ linh thú chi hồn, phi hành tuyệt đỉnh.",
+    "stats": {
+      "moveSpeed": 3.55,
+      "maxHp": 78000,
+      "defense": 4300
+    },
+    "price": 120000
   }
 ]

@@ -11,7 +11,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "validate:assets": "node scripts/validate-assets.mjs"
+    "validate:assets": "node scripts/validate-assets.mjs",
+    "assets:sync": "node scripts/sync-asset-manifest.mjs",
+    "blender:doctor": "node scripts/blender-mcp-call.mjs doctor",
+    "blender:ping": "node scripts/blender-mcp-call.mjs ping"
   },
   "dependencies": {
     "three": "^0.170.0",

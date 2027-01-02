@@ -16,6 +16,21 @@ export interface PlayerRig {
   halo: THREE.Mesh;
 }
 
+export interface MonsterAnimParts {
+  head?: THREE.Object3D;
+  torso?: THREE.Object3D;
+  leftArm?: THREE.Object3D;
+  rightArm?: THREE.Object3D;
+  legs: THREE.Object3D[];
+  tails: THREE.Object3D[];
+  wings?: THREE.Object3D[];
+  segments?: THREE.Object3D[];
+  core?: THREE.Object3D;
+  isFloating?: boolean;
+}
+
+export type MonsterAnimState = 'idle' | 'walk' | 'attack' | 'spell';
+
 export interface MonsterRig {
   root: THREE.Group;
   body: THREE.Group;
@@ -23,6 +38,9 @@ export interface MonsterRig {
   hpBarFill: THREE.Mesh;
   hitFlashMaterials: THREE.MeshStandardMaterial[];
   baseY: number;
+  parts?: MonsterAnimParts;
+  mixer?: THREE.AnimationMixer;
+  actions?: Partial<Record<MonsterAnimState, THREE.AnimationAction>>;
 }
 
 /**
@@ -97,7 +115,39 @@ export class ProceduralModels {
     hpBarBg.add(this.createMonsterNameLabel(def));
     root.add(hpBarBg);
 
-    return { root, body, hpBarBg, hpBarFill, hitFlashMaterials: uniqueMats.slice(0, 2), baseY: 0 };
+    let mixer: THREE.AnimationMixer | undefined;
+    let actions: Partial<Record<MonsterAnimState, THREE.AnimationAction>> | undefined;
+    if (this.registry) {
+      const m = this.registry.createMixerForInstance(glb);
+      if (m.clipsByName.size > 0) {
+        mixer = m.mixer;
+        const pick = (...names: string[]) => {
+          for (const n of names) {
+            const clip = m.clipsByName.get(n);
+            if (clip) return mixer!.clipAction(clip);
+          }
+          return undefined;
+        };
+        actions = {
+          idle: pick('idle', 'stand'),
+          walk: pick('walk', 'run', 'move'),
+          attack: pick('attack', 'slash', 'hit', 'bite'),
+          spell: pick('spell', 'cast', 'skill', 'magic'),
+        };
+        actions.idle?.play();
+      }
+    }
+
+    return {
+      root,
+      body,
+      hpBarBg,
+      hpBarFill,
+      hitFlashMaterials: uniqueMats.slice(0, 2),
+      baseY: 0,
+      mixer,
+      actions,
+    };
   }
 
   private createMonsterNameLabel(def: MonsterDef): THREE.Mesh {
@@ -332,53 +382,142 @@ export class ProceduralModels {
     const root = new THREE.Group();
     const palette = ['#a8e6cf', '#5ce1e6', '#ffd166', '#ff9f43', '#ee5253', '#a55eea', '#ffeaa7'];
     const accentColor = palette[safeTier - 1];
-    const glow = this.mats.flatEmissive(accentColor, accentColor, 0.65);
+    const glow = this.mats.flatEmissive(accentColor, accentColor, 0.7);
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), glow);
+    core.name = 'sb_core';
 
-    if (safeTier <= 2) {
-      const fur = this.mats.flatStandard(safeTier === 1 ? '#e8dfd1' : '#b8f0ea', 0.8);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.66), fur);
-      body.position.y = 0.25;
+    if (safeTier === 1) {
+      // Tier 1: Thanh Mao Hồ (Spirit Fox)
+      const fur = this.mats.flatStandard('#e8dfd1', 0.78);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.32, 0.66), fur);
+      body.position.y = 0.28;
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.32), fur);
-      head.position.set(0, 0.44, 0.36);
+      head.position.set(0, 0.46, 0.38);
+      head.name = 'sb_head';
       const earL = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 4), glow);
-      earL.position.set(-0.1, 0.64, 0.34);
+      earL.position.set(-0.1, 0.2, -0.02);
       const earR = earL.clone();
       earR.position.x = 0.1;
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.52, 6), glow);
+      head.add(earL, earR);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.54, 6), glow);
       tail.rotation.x = -Math.PI / 2.6;
       tail.position.set(0, 0.34, -0.46);
-      root.add(body, head, earL, earR, tail);
+      tail.name = 'sb_tail';
+      core.position.set(0, 0.56, 0);
+      const legGeo = new THREE.CylinderGeometry(0.045, 0.035, 0.24, 5);
+      [
+        [-0.14, 0.12, 0.22],
+        [0.14, 0.12, 0.22],
+        [-0.14, 0.12, -0.22],
+        [0.14, 0.12, -0.22],
+      ].forEach(([lx, ly, lz], i) => {
+        const leg = new THREE.Mesh(legGeo, fur);
+        leg.position.set(lx, ly, lz);
+        leg.name = `sb_leg_${i}`;
+        root.add(leg);
+      });
+      root.add(body, head, tail, core);
       return root;
     }
 
-    if (safeTier <= 4) {
-      const fur = this.mats.flatStandard(safeTier === 3 ? '#f0ece1' : '#ffd59e', 0.78);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.42, 0.82), fur);
-      body.position.y = 0.32;
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.36), fur);
-      head.position.set(0, 0.52, 0.44);
+    if (safeTier === 2) {
+      // Tier 2: Bích Ngọc Xà (Jade Serpent)
+      const scale = this.mats.flatStandard('#2f9e7e', 0.58);
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 6), scale);
+      head.rotation.x = Math.PI / 2;
+      head.position.set(0, 0.42, 0.42);
+      head.name = 'sb_head';
+      const seg1 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 7, 6), scale);
+      seg1.position.set(0, 0.35, 0.1);
+      seg1.name = 'sb_seg_1';
+      const seg2 = new THREE.Mesh(new THREE.SphereGeometry(0.15, 7, 6), glow);
+      seg2.position.set(0, 0.32, -0.18);
+      seg2.name = 'sb_seg_2';
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.48, 5), glow);
+      tail.rotation.x = -Math.PI / 2;
+      tail.position.set(0, 0.3, -0.46);
+      tail.name = 'sb_tail';
+      core.position.set(0, 0.68, 0.1);
+      root.add(head, seg1, seg2, tail, core);
+      return root;
+    }
+
+    if (safeTier === 3) {
+      // Tier 3: Kim Sí Điểu (Golden Winged Bird)
+      const gold = this.mats.flatStandard('#f0d068', 0.45, 0.35);
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.68, 6), gold);
+      body.rotation.x = Math.PI / 2;
+      body.position.y = 0.55;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), gold);
+      head.position.set(0, 0.72, 0.38);
+      head.name = 'sb_head';
+      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 4), glow);
+      crest.position.set(0, 0.2, -0.04);
+      head.add(crest);
+      const wingGeo = new THREE.BoxGeometry(0.62, 0.04, 0.32);
+      const wingL = new THREE.Mesh(wingGeo, glow);
+      wingL.position.set(-0.42, 0.62, 0);
+      wingL.name = 'sb_wing_l';
+      const wingR = new THREE.Mesh(wingGeo, glow);
+      wingR.position.set(0.42, 0.62, 0);
+      wingR.name = 'sb_wing_r';
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.58, 5), glow);
+      tail.rotation.x = -Math.PI / 2.2;
+      tail.position.set(0, 0.52, -0.5);
+      tail.name = 'sb_tail';
+      core.position.set(0, 0.88, 0);
+      root.add(body, head, wingL, wingR, tail, core);
+      return root;
+    }
+
+    if (safeTier === 4) {
+      // Tier 4: Huyền Băng Bạch Hổ (Frost White Tiger)
+      const fur = this.mats.flatStandard('#e6f2f8', 0.72);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.42, 0.86), fur);
+      body.position.y = 0.36;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.34, 0.38), fur);
+      head.position.set(0, 0.56, 0.46);
+      head.name = 'sb_head';
       const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 5), glow);
-      hornL.position.set(-0.12, 0.74, 0.44);
+      hornL.position.set(-0.12, 0.24, 0);
       const hornR = hornL.clone();
       hornR.position.x = 0.12;
-      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.55, 6), glow);
+      head.add(hornL, hornR);
+      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.62, 6), glow);
       tail.rotation.x = -Math.PI / 3;
-      tail.position.set(0, 0.38, -0.52);
-      root.add(body, head, hornL, hornR, tail);
+      tail.position.set(0, 0.4, -0.54);
+      tail.name = 'sb_tail';
+      core.position.set(0, 0.72, 0);
+      const legGeo = new THREE.CylinderGeometry(0.06, 0.045, 0.32, 5);
+      [
+        [-0.18, 0.16, 0.28],
+        [0.18, 0.16, 0.28],
+        [-0.18, 0.16, -0.28],
+        [0.18, 0.16, -0.28],
+      ].forEach(([lx, ly, lz], i) => {
+        const leg = new THREE.Mesh(legGeo, fur);
+        leg.position.set(lx, ly, lz);
+        leg.name = `sb_leg_${i}`;
+        root.add(leg);
+      });
+      root.add(body, head, tail, core);
       return root;
     }
 
     if (safeTier <= 6) {
-      const scaleMat = this.mats.flatStandard(safeTier === 5 ? '#d94848' : '#7b4cdb', 0.65);
+      // Tier 5: Xích Diễm Hỏa Lân / Tier 6: Cửu Vĩ Thiên Hồ
+      const scaleMat = this.mats.flatStandard(safeTier === 5 ? '#d94848' : '#7b4cdb', 0.62);
       const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.95, 7), scaleMat);
       torso.rotation.x = Math.PI / 2;
       torso.position.y = 0.55;
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.42), scaleMat);
       head.position.set(0, 0.68, 0.55);
+      head.name = 'sb_head';
       const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3, 5), glow);
-      hornL.position.set(-0.1, 0.88, 0.46);
+      hornL.position.set(-0.1, 0.22, -0.06);
       const hornR = hornL.clone();
       hornR.position.x = 0.1;
+      head.add(hornL, hornR);
       const wingGeo = new THREE.BoxGeometry(0.58, 0.04, 0.32);
       const wingL = new THREE.Mesh(wingGeo, glow);
       wingL.position.set(-0.42, 0.64, 0.06);
@@ -386,16 +525,26 @@ export class ProceduralModels {
       const wingR = new THREE.Mesh(wingGeo, glow);
       wingR.position.set(0.42, 0.64, 0.06);
       wingR.name = 'sb_wing_r';
-      root.add(torso, head, hornL, hornR, wingL, wingR);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.68, 6), glow);
+      tail.rotation.x = -Math.PI / 2.4;
+      tail.position.set(0, 0.58, -0.56);
+      tail.name = 'sb_tail';
+      core.position.set(0, 0.92, 0.05);
+      root.add(torso, head, wingL, wingR, tail, core);
       return root;
     }
 
-    const crimson = this.mats.flatStandard('#d63838', 0.55);
+    // Tier 7: Thái Cổ Chân Long (Primordial Dragon)
+    const crimson = this.mats.flatStandard('#d63838', 0.52, 0.25);
     const body = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.78, 6), crimson);
     body.rotation.x = Math.PI / 2;
     body.position.y = 0.65;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 7, 6), glow);
     head.position.set(0, 0.82, 0.44);
+    head.name = 'sb_head';
+    const seg1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 5), crimson);
+    seg1.position.set(0, 0.64, -0.25);
+    seg1.name = 'sb_seg_1';
     const wingGeo = new THREE.BoxGeometry(0.75, 0.04, 0.38);
     const wingL = new THREE.Mesh(wingGeo, glow);
     wingL.position.set(-0.52, 0.72, 0.02);
@@ -405,8 +554,10 @@ export class ProceduralModels {
     wingR.name = 'sb_wing_r';
     const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.72, 5), glow);
     tail.rotation.x = -Math.PI / 2.2;
-    tail.position.set(0, 0.62, -0.58);
-    root.add(body, head, wingL, wingR, tail);
+    tail.position.set(0, 0.62, -0.62);
+    tail.name = 'sb_tail';
+    core.position.set(0, 1.05, 0.1);
+    root.add(body, head, seg1, wingL, wingR, tail, core);
     return root;
   }
 
@@ -449,6 +600,64 @@ export class ProceduralModels {
     return this.createLanternProcedural();
   }
 
+  private getMonsterArchetype(
+    id: string
+  ): 'wolf' | 'fox' | 'serpent' | 'turtle' | 'winged' | 'spirit' | 'ape' | 'golem' {
+    if (id === 'linh_ho') return 'fox';
+    if (
+      id === 'hac_lang' ||
+      id === 'bang_lang' ||
+      id === 'truc_anh_mieu' ||
+      id === 'co_bang_bao' ||
+      id === 'kim_quang_bao' ||
+      id === 'huyet_nhai_khuyen' ||
+      id === 'suong_giap_tho' ||
+      id === 'ngoc_giap_hung' ||
+      id === 'han_thiet_nguu'
+    ) {
+      return 'wolf';
+    }
+    if (id === 'son_xa' || id === 'bang_nguc_xa') return 'serpent';
+    if (id === 'thach_quy' || id === 'huyen_suong_quy' || id === 'tham_vuc_quy') return 'turtle';
+    if (
+      id === 'huyet_bat' ||
+      id === 'hoa_diem_thu' ||
+      id === 'thuy_linh_diep' ||
+      id === 'tuyet_dieu' ||
+      id === 'thai_hu_dieu' ||
+      id === 'thai_co_phuong_linh'
+    ) {
+      return 'winged';
+    }
+    if (
+      id === 'hu_khong_linh' ||
+      id === 'moc_tinh_linh' ||
+      id === 'thanh_son_vu' ||
+      id === 'thanh_truc_tien' ||
+      id === 'bang_tinh_linh' ||
+      id === 'tuyet_vu_phap_su' ||
+      id === 'han_uy_su' ||
+      id === 'xich_luyen_linh' ||
+      id === 'huyet_hai_vu_su' ||
+      id === 'u_minh_anh' ||
+      id === 'tinh_van_nhan' ||
+      id === 'u_linh_thanh_su' ||
+      id === 'tinh_hai_tien_linh' ||
+      id === 'cuu_thien_u_linh'
+    ) {
+      return 'spirit';
+    }
+    if (
+      id === 'kim_truc_hau' ||
+      id === 'bich_ngoc_vien' ||
+      id === 'lam_nguyet_hau' ||
+      id === 'co_tuyet_ma_vien'
+    ) {
+      return 'ape';
+    }
+    return 'golem';
+  }
+
   private createMonsterRigProcedural(def: MonsterDef): MonsterRig {
     const root = new THREE.Group();
     const body = new THREE.Group();
@@ -468,8 +677,10 @@ export class ProceduralModels {
       flatShading: true,
     });
     const hitFlashMaterials = [bodyMat, accentMat];
+    const parts: MonsterAnimParts = { legs: [], tails: [] };
+    const archetype = this.getMonsterArchetype(def.id);
 
-    if (def.id === 'hac_lang') {
+    if (archetype === 'wolf') {
       // Stylized low-poly wolf
       const torso = new THREE.Mesh(
         this.resources.getOrCreateGeometry('m_wolf_torso', () => new THREE.BoxGeometry(0.62, 0.5, 1.15)),
@@ -519,10 +730,14 @@ export class ProceduralModels {
         leg.position.set(lx, ly, lz);
         leg.castShadow = true;
         body.add(leg);
+        parts.legs.push(leg);
       });
 
+      parts.torso = torso;
+      parts.head = head;
+      parts.tails.push(tail);
       body.add(torso, head, snout, eL, eR, eyeL, eyeR, tail);
-    } else if (def.id === 'linh_ho') {
+    } else if (archetype === 'fox') {
       // Mystical spirit fox with dual glowing tails
       const torso = new THREE.Mesh(
         this.resources.getOrCreateGeometry('m_fox_torso', () => new THREE.CylinderGeometry(0.24, 0.3, 0.95, 6)),
@@ -563,9 +778,189 @@ export class ProceduralModels {
         const leg = new THREE.Mesh(legGeo, bodyMat);
         leg.position.set(lx, ly, lz);
         body.add(leg);
+        parts.legs.push(leg);
       });
 
+      parts.torso = torso;
+      parts.head = head;
+      parts.tails.push(tL, tR);
       body.add(torso, head, eL, eR, tL, tR);
+    } else if (archetype === 'serpent') {
+      // Serpentine beast with undulating segments
+      const head = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_serp_head', () => new THREE.ConeGeometry(0.28, 0.56, 6)),
+        bodyMat
+      );
+      head.rotation.x = Math.PI / 2;
+      head.position.set(0, 0.62, 0.68);
+      const hornL = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_serp_horn', () => new THREE.ConeGeometry(0.06, 0.24, 4)),
+        accentMat
+      );
+      hornL.position.set(-0.14, 0.82, 0.52);
+      const hornR = hornL.clone();
+      hornR.position.x = 0.14;
+      const seg1 = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_serp_s1', () => new THREE.SphereGeometry(0.26, 7, 6)),
+        bodyMat
+      );
+      seg1.position.set(0, 0.44, 0.22);
+      const seg2 = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_serp_s2', () => new THREE.SphereGeometry(0.22, 7, 6)),
+        accentMat
+      );
+      seg2.position.set(0, 0.36, -0.2);
+      const seg3 = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_serp_s3', () => new THREE.ConeGeometry(0.18, 0.62, 6)),
+        bodyMat
+      );
+      seg3.rotation.x = -Math.PI / 2;
+      seg3.position.set(0, 0.3, -0.68);
+      parts.head = head;
+      parts.torso = seg1;
+      parts.segments = [seg1, seg2, seg3];
+      parts.tails.push(seg3);
+      body.add(head, hornL, hornR, seg1, seg2, seg3);
+    } else if (archetype === 'turtle') {
+      // Armored stone/ice turtle with rune shell
+      const shell = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_turt_shell', () => new THREE.SphereGeometry(0.68, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55)),
+        bodyMat
+      );
+      shell.scale.set(1.05, 0.78, 1.25);
+      shell.position.y = 0.34;
+      shell.castShadow = true;
+      const crest = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_turt_crest', () => new THREE.OctahedronGeometry(0.22, 0)),
+        accentMat
+      );
+      crest.position.set(0, 0.88, 0);
+      const head = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_turt_head', () => new THREE.BoxGeometry(0.34, 0.28, 0.42)),
+        bodyMat
+      );
+      head.position.set(0, 0.44, 0.88);
+      const legGeo = this.resources.getOrCreateGeometry('m_turt_leg', () => new THREE.CylinderGeometry(0.14, 0.12, 0.36, 6));
+      [
+        [-0.45, 0.18, 0.48],
+        [0.45, 0.18, 0.48],
+        [-0.45, 0.18, -0.48],
+        [0.45, 0.18, -0.48],
+      ].forEach(([lx, ly, lz]) => {
+        const leg = new THREE.Mesh(legGeo, bodyMat);
+        leg.position.set(lx, ly, lz);
+        body.add(leg);
+        parts.legs.push(leg);
+      });
+      parts.torso = shell;
+      parts.head = head;
+      parts.core = crest;
+      body.add(shell, crest, head);
+    } else if (archetype === 'winged') {
+      // Winged bat / bird / butterfly / phoenix
+      const torso = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_wing_torso', () => new THREE.ConeGeometry(0.28, 0.76, 6)),
+        bodyMat
+      );
+      torso.rotation.x = Math.PI / 2;
+      torso.position.y = 0.95;
+      torso.castShadow = true;
+      const head = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_wing_head', () => new THREE.SphereGeometry(0.22, 7, 6)),
+        bodyMat
+      );
+      head.position.set(0, 1.12, 0.42);
+      const eyeL = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_eye', () => new THREE.BoxGeometry(0.07, 0.05, 0.05)),
+        accentMat
+      );
+      eyeL.position.set(-0.09, 0.05, 0.18);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.09;
+      head.add(eyeL, eyeR);
+      const wingGeo = this.resources.getOrCreateGeometry('m_wing_blade', () => new THREE.BoxGeometry(0.86, 0.05, 0.42));
+      const wingL = new THREE.Mesh(wingGeo, accentMat);
+      wingL.position.set(-0.56, 1.02, 0);
+      const wingR = new THREE.Mesh(wingGeo, accentMat);
+      wingR.position.set(0.56, 1.02, 0);
+      const tail = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_wing_tail', () => new THREE.ConeGeometry(0.16, 0.56, 5)),
+        accentMat
+      );
+      tail.rotation.x = -Math.PI / 2.2;
+      tail.position.set(0, 0.9, -0.56);
+      parts.torso = torso;
+      parts.head = head;
+      parts.wings = [wingL, wingR];
+      parts.tails.push(tail);
+      parts.isFloating = true;
+      body.add(torso, head, wingL, wingR, tail);
+    } else if (archetype === 'spirit') {
+      // Floating mystical spirit / caster / eye
+      const robe = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_spr_robe', () => new THREE.ConeGeometry(0.45, 1.15, 7)),
+        bodyMat
+      );
+      robe.position.y = 0.92;
+      robe.castShadow = true;
+      const head = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_spr_head', () => new THREE.SphereGeometry(0.25, 8, 6)),
+        bodyMat
+      );
+      head.position.set(0, 1.68, 0);
+      const core = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_spr_core', () => new THREE.OctahedronGeometry(0.2, 0)),
+        accentMat
+      );
+      core.position.set(0, 1.25, 0.42);
+      const sleeveGeo = this.resources.getOrCreateGeometry('m_spr_arm', () => new THREE.ConeGeometry(0.14, 0.55, 5));
+      const armL = new THREE.Mesh(sleeveGeo, accentMat);
+      armL.position.set(-0.52, 1.22, 0.1);
+      const armR = new THREE.Mesh(sleeveGeo, accentMat);
+      armR.position.set(0.52, 1.22, 0.1);
+      parts.torso = robe;
+      parts.head = head;
+      parts.core = core;
+      parts.leftArm = armL;
+      parts.rightArm = armR;
+      parts.isFloating = true;
+      body.add(robe, head, core, armL, armR);
+    } else if (archetype === 'ape') {
+      // Agile primate / ape with long swinging arms
+      const torso = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_ape_torso', () => new THREE.BoxGeometry(0.68, 0.72, 0.48)),
+        bodyMat
+      );
+      torso.position.y = 0.96;
+      torso.castShadow = true;
+      const head = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_ape_head', () => new THREE.DodecahedronGeometry(0.28, 0)),
+        bodyMat
+      );
+      head.position.set(0, 1.48, 0.14);
+      const armGeo = this.resources.getOrCreateGeometry('m_ape_arm', () => new THREE.BoxGeometry(0.22, 0.88, 0.22));
+      const aL = new THREE.Mesh(armGeo, accentMat);
+      aL.position.set(-0.52, 0.9, 0.14);
+      const aR = new THREE.Mesh(armGeo, accentMat);
+      aR.position.set(0.52, 0.9, 0.14);
+      const legGeo = this.resources.getOrCreateGeometry('m_ape_leg', () => new THREE.BoxGeometry(0.22, 0.56, 0.24));
+      const lL = new THREE.Mesh(legGeo, bodyMat);
+      lL.position.set(-0.2, 0.3, 0);
+      const lR = new THREE.Mesh(legGeo, bodyMat);
+      lR.position.set(0.2, 0.3, 0);
+      const tail = new THREE.Mesh(
+        this.resources.getOrCreateGeometry('m_ape_tail', () => new THREE.CylinderGeometry(0.05, 0.07, 0.72, 5)),
+        accentMat
+      );
+      tail.rotation.x = -0.85;
+      tail.position.set(0, 0.78, -0.44);
+      parts.torso = torso;
+      parts.head = head;
+      parts.leftArm = aL;
+      parts.rightArm = aR;
+      parts.legs.push(lL, lR);
+      parts.tails.push(tail);
+      body.add(torso, head, aL, aR, lL, lR, tail);
     } else {
       // Elite armored golem (Thiết Giáp Yêu)
       const pelvis = new THREE.Mesh(
@@ -615,6 +1010,12 @@ export class ProceduralModels {
       const lR = new THREE.Mesh(legGeo, bodyMat);
       lR.position.set(0.28, 0.36, 0);
 
+      parts.torso = chest;
+      parts.head = head;
+      parts.core = core;
+      parts.leftArm = aL;
+      parts.rightArm = aR;
+      parts.legs.push(lL, lR);
       body.add(pelvis, chest, core, head, hL, hR, aL, aR, lL, lR);
     }
 
@@ -643,7 +1044,7 @@ export class ProceduralModels {
     hpBarBg.add(this.createMonsterNameLabel(def));
     root.add(hpBarBg);
 
-    return { root, body, hpBarBg, hpBarFill, hitFlashMaterials, baseY: 0 };
+    return { root, body, hpBarBg, hpBarFill, hitFlashMaterials, baseY: 0, parts };
   }
 
   private createNpcMeshProcedural(): THREE.Group {
@@ -808,9 +1209,131 @@ export class ProceduralModels {
     return group;
   }
 
-  public createMountRig(tier: number): { root: THREE.Group; rideHeight: number; isFlying: boolean } {
+  private createArtifactMountRig(safeTier: number): { root: THREE.Group; rideHeight: number; isFlying: boolean } {
     const root = new THREE.Group();
+    const palette = ['#64f0c8', '#a56eff', '#ffd86b', '#ff6b4a', '#48dbfb', '#5cf2cb', '#ffeaa7'];
+    const glowColor = palette[safeTier - 1];
+    const glow = this.mats.flatEmissive(glowColor, glowColor, 0.85);
+    const gold = this.mats.flatStandard('#d4a64a', 0.35, 0.6);
+
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.045, 6, 24), glow);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.44;
+    ring.name = 'spin_ring';
+    root.add(ring);
+
+    if (safeTier === 1) {
+      // Thanh Liên Bảo Tọa (Floating Lotus Throne)
+      const jade = this.mats.flatStandard('#44c99e', 0.45);
+      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.52, 0.22, 8), jade);
+      seat.position.y = 0.48;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.56, 4), i % 2 === 0 ? glow : jade);
+        petal.position.set(Math.cos(a) * 0.72, 0.52, Math.sin(a) * 0.72);
+        petal.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7);
+        root.add(petal);
+      }
+      root.add(seat);
+      return { root, rideHeight: 0.62, isFlying: true };
+    }
+
+    if (safeTier === 2) {
+      // Tử Kim Hồ Lô (Giant Flying Gourd)
+      const gourdMat = this.mats.flatStandard('#9e682a', 0.42, 0.45);
+      const lower = new THREE.Mesh(new THREE.SphereGeometry(0.54, 10, 8), gourdMat);
+      lower.scale.set(1.0, 0.85, 1.3);
+      lower.position.set(0, 0.48, -0.35);
+      const upper = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), gourdMat);
+      upper.position.set(0, 0.55, 0.48);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.36, 8), gold);
+      neck.rotation.x = Math.PI / 2;
+      neck.position.set(0, 0.58, 0.82);
+      const cork = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 5), glow);
+      cork.position.set(0, 0.62, 1.06);
+      root.add(lower, upper, neck, cork);
+      return { root, rideHeight: 0.72, isFlying: true };
+    }
+
+    if (safeTier === 3) {
+      // Bát Quái Linh Bàn (Octagonal Bagua Array)
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.14, 8), this.mats.flatStandard('#232e2c', 0.5, 0.35));
+      disc.position.y = 0.5;
+      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.04, 6, 16), gold);
+      innerRing.rotation.x = Math.PI / 2;
+      innerRing.position.y = 0.58;
+      innerRing.name = 'spin_ring_2';
+      root.add(disc, innerRing);
+      return { root, rideHeight: 0.6, isFlying: true };
+    }
+
+    if (safeTier === 4) {
+      // Chu Tước Hỏa Luân (Zhuque Flame Wheels)
+      const wheelGeo = new THREE.TorusGeometry(0.55, 0.08, 6, 16);
+      const wL = new THREE.Mesh(wheelGeo, glow);
+      wL.rotation.y = Math.PI / 2;
+      wL.position.set(-0.62, 0.55, 0);
+      wL.name = 'wing_left';
+      const wR = new THREE.Mesh(wheelGeo, glow);
+      wR.rotation.y = Math.PI / 2;
+      wR.position.set(0.62, 0.55, 0);
+      wR.name = 'wing_right';
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.14, 0.62), gold);
+      bridge.position.y = 0.55;
+      root.add(wL, wR, bridge);
+      return { root, rideHeight: 0.64, isFlying: true };
+    }
+
+    if (safeTier === 5) {
+      // Huyền Vũ Quy Đỉnh (Xuanwu Spirit Cauldron)
+      const cauldron = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.62, 0.55, 8), this.mats.flatStandard('#22495a', 0.4, 0.55));
+      cauldron.position.y = 0.52;
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.12, 8), gold);
+      lid.position.y = 0.82;
+      const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), glow);
+      rune.position.set(0, 0.56, 0.78);
+      root.add(cauldron, lid, rune);
+      return { root, rideHeight: 0.86, isFlying: true };
+    }
+
+    if (safeTier === 6) {
+      // Thanh Long Vân Chu (Qinglong Spirit Boat)
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.32, 2.55), this.mats.flatStandard('#1f6b58', 0.45, 0.35));
+      hull.position.y = 0.48;
+      const prow = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.95, 5), glow);
+      prow.rotation.x = Math.PI / 2;
+      prow.position.set(0, 0.62, 1.55);
+      const wingGeo = new THREE.BoxGeometry(1.35, 0.06, 0.62);
+      const wL = new THREE.Mesh(wingGeo, glow);
+      wL.position.set(-0.95, 0.58, 0.1);
+      wL.name = 'wing_left';
+      const wR = new THREE.Mesh(wingGeo, glow);
+      wR.position.set(0.95, 0.58, 0.1);
+      wR.name = 'wing_right';
+      root.add(hull, prow, wL, wR);
+      return { root, rideHeight: 0.68, isFlying: true };
+    }
+
+    // Tier 7: Hỗn Độn Đạo Chung (Primordial Dao Bell)
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.92, 0.82, 10), gold);
+    bell.position.y = 0.56;
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.07, 6, 18), glow);
+    crown.rotation.x = Math.PI / 2;
+    crown.position.y = 0.96;
+    crown.name = 'spin_ring_2';
+    root.add(bell, crown);
+    return { root, rideHeight: 0.98, isFlying: true };
+  }
+
+  public createMountRig(
+    tier: number,
+    itemId?: string
+  ): { root: THREE.Group; rideHeight: number; isFlying: boolean } {
     const safeTier = Math.max(1, Math.min(7, tier));
+    if (itemId && itemId.startsWith('mount_pb_')) {
+      return this.createArtifactMountRig(safeTier);
+    }
+    const root = new THREE.Group();
 
     if (safeTier === 1) {
       // Tier 1: Thanh Phong Mã (Stylized jade-breeze horse)

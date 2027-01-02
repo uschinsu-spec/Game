@@ -1,10 +1,94 @@
 {
-  "player": {},
-  "outfits": {},
-  "accessories": {},
-  "monsters": {},
-  "mounts": {},
-  "spiritBeasts": {},
-  "artifacts": {},
-  "props": {}
+  "player": {
+    "base": "./assets/models/player/player.glb"
+  },
+  "outfits": {
+    "boots_t1": "./assets/models/outfits/boots_t1.glb",
+    "boots_t2": "./assets/models/outfits/boots_t2.glb",
+    "boots_t3": "./assets/models/outfits/boots_t3.glb",
+    "boots_t4": "./assets/models/outfits/boots_t4.glb",
+    "boots_t5": "./assets/models/outfits/boots_t5.glb",
+    "boots_t6": "./assets/models/outfits/boots_t6.glb",
+    "boots_t7": "./assets/models/outfits/boots_t7.glb",
+    "helmet_t1": "./assets/models/outfits/helmet_t1.glb",
+    "helmet_t2": "./assets/models/outfits/helmet_t2.glb",
+    "helmet_t3": "./assets/models/outfits/helmet_t3.glb",
+    "helmet_t4": "./assets/models/outfits/helmet_t4.glb",
+    "helmet_t5": "./assets/models/outfits/helmet_t5.glb",
+    "helmet_t6": "./assets/models/outfits/helmet_t6.glb",
+    "helmet_t7": "./assets/models/outfits/helmet_t7.glb",
+    "weapon_t1": "./assets/models/outfits/weapon_t1.glb",
+    "weapon_t2": "./assets/models/outfits/weapon_t2.glb",
+    "weapon_t3": "./assets/models/outfits/weapon_t3.glb",
+    "weapon_t4": "./assets/models/outfits/weapon_t4.glb",
+    "weapon_t5": "./assets/models/outfits/weapon_t5.glb",
+    "weapon_t6": "./assets/models/outfits/weapon_t6.glb",
+    "weapon_t7": "./assets/models/outfits/weapon_t7.glb"
+  },
+  "accessories": {
+    "necklace_t1": "./assets/models/accessories/necklace_t1.glb",
+    "necklace_t2": "./assets/models/accessories/necklace_t2.glb",
+    "necklace_t3": "./assets/models/accessories/necklace_t3.glb",
+    "necklace_t4": "./assets/models/accessories/necklace_t4.glb",
+    "necklace_t5": "./assets/models/accessories/necklace_t5.glb",
+    "necklace_t6": "./assets/models/accessories/necklace_t6.glb",
+    "necklace_t7": "./assets/models/accessories/necklace_t7.glb",
+    "ring_t1": "./assets/models/accessories/ring_t1.glb",
+    "ring_t2": "./assets/models/accessories/ring_t2.glb",
+    "ring_t3": "./assets/models/accessories/ring_t3.glb",
+    "ring_t4": "./assets/models/accessories/ring_t4.glb",
+    "ring_t5": "./assets/models/accessories/ring_t5.glb",
+    "ring_t6": "./assets/models/accessories/ring_t6.glb",
+    "ring_t7": "./assets/models/accessories/ring_t7.glb"
+  },
+  "monsters": {
+    "hac_lang": "./assets/models/monsters/hac_lang.glb",
+    "linh_ho": "./assets/models/monsters/linh_ho.glb",
+    "moc_tinh_linh": "./assets/models/monsters/moc_tinh_linh.glb",
+    "son_xa": "./assets/models/monsters/son_xa.glb",
+    "thiet_giap_yeu": "./assets/models/monsters/thiet_giap_yeu.glb"
+  },
+  "mounts": {
+    "mount_pb_t1": "./assets/models/mounts/mount_pb_t1.glb",
+    "mount_pb_t2": "./assets/models/mounts/mount_pb_t2.glb",
+    "mount_pb_t3": "./assets/models/mounts/mount_pb_t3.glb",
+    "mount_pb_t4": "./assets/models/mounts/mount_pb_t4.glb",
+    "mount_pb_t5": "./assets/models/mounts/mount_pb_t5.glb",
+    "mount_pb_t6": "./assets/models/mounts/mount_pb_t6.glb",
+    "mount_pb_t7": "./assets/models/mounts/mount_pb_t7.glb",
+    "mount_t1": "./assets/models/mounts/mount_t1.glb",
+    "mount_t2": "./assets/models/mounts/mount_t2.glb",
+    "mount_t3": "./assets/models/mounts/mount_t3.glb",
+    "mount_t4": "./assets/models/mounts/mount_t4.glb",
+    "mount_t5": "./assets/models/mounts/mount_t5.glb",
+    "mount_t6": "./assets/models/mounts/mount_t6.glb",
+    "mount_t7": "./assets/models/mounts/mount_t7.glb"
+  },
+  "spiritBeasts": {
+    "beast_t1": "./assets/models/spirit-beasts/beast_t1.glb",
+    "beast_t2": "./assets/models/spirit-beasts/beast_t2.glb",
+    "beast_t3": "./assets/models/spirit-beasts/beast_t3.glb",
+    "beast_t4": "./assets/models/spirit-beasts/beast_t4.glb",
+    "beast_t5": "./assets/models/spirit-beasts/beast_t5.glb",
+    "beast_t6": "./assets/models/spirit-beasts/beast_t6.glb",
+    "beast_t7": "./assets/models/spirit-beasts/beast_t7.glb"
+  },
+  "artifacts": {
+    "artifact_t1": "./assets/models/artifacts/artifact_t1.glb",
+    "artifact_t2": "./assets/models/artifacts/artifact_t2.glb",
+    "artifact_t3": "./assets/models/artifacts/artifact_t3.glb",
+    "artifact_t4": "./assets/models/artifacts/artifact_t4.glb",
+    "artifact_t5": "./assets/models/artifacts/artifact_t5.glb",
+    "artifact_t6": "./assets/models/artifacts/artifact_t6.glb",
+    "artifact_t7": "./assets/models/artifacts/artifact_t7.glb"
+  },
+  "props": {
+    "lantern": "./assets/models/props/lantern.glb",
+    "npc": "./assets/models/props/npc.glb",
+    "pavilion": "./assets/models/props/pavilion.glb",
+    "portal_gate": "./assets/models/props/portal_gate.glb",
+    "rock": "./assets/models/props/rock.glb",
+    "tree_peach": "./assets/models/props/tree_peach.glb",
+    "tree_pine": "./assets/models/props/tree_pine.glb"
+  }
 }

@@ -1528,6 +1528,7 @@ export class Game {
           }
           if (this.beastAttackTimer <= 0 && dist <= 7.5) {
             this.beastAttackTimer = 1.45;
+            this.playerVisual.triggerSpiritBeastAttack();
             const bTier = getItemDef(this.equipment.spirit_beast)?.tier ?? 1;
             const bColor = ['#a8e6cf', '#5ce1e6', '#ffd166', '#ff9f43', '#ee5253', '#a55eea', '#ffeaa7'][
               Math.min(6, bTier - 1)

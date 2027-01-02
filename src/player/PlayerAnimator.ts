@@ -62,11 +62,13 @@ export class PlayerAnimator {
       const speed = state === 'Run' ? 12.5 : state === 'Walk' ? 9.0 : state === 'RideMove' ? 6.5 : 2.6;
       this.phase += dt * speed;
       this.mixer.update(dt);
-      if (isMounted && (state === 'RideIdle' || state === 'RideMove' || state === 'Mount')) {
+      if (isMounted && state !== 'Death' && state !== 'Dismount' && state !== 'Revive') {
         const hips = this.skeleton.getBone('Hips');
-        if (hips) hips.position.y += rideHeight;
+        if (hips) {
+          const seatedY = hips.position.y + (rideHeight - 0.78);
+          hips.position.y = Math.max(rideHeight + 0.02, Math.min(rideHeight + 0.16, seatedY));
+        }
       }
-      this.updateSecondaryBones(dt, state, quality);
       return;
     }
 
@@ -80,13 +82,20 @@ export class PlayerAnimator {
     if (this.activeGlbState === nextState && ANIM_CONFIGS[nextState].loop) return;
 
     const fade = ANIM_CONFIGS[nextState].fadeDuration;
+    for (const [, act] of this.actions) {
+      if (act !== nextAction && act.isRunning()) {
+        act.fadeOut(fade);
+      }
+    }
+
+    nextAction.enabled = true;
     nextAction.reset();
     nextAction.setEffectiveTimeScale(ANIM_CONFIGS[nextState].timeScale);
     nextAction.setEffectiveWeight(1);
-    nextAction.play();
     if (this.activeAction && this.activeAction !== nextAction) {
-      this.activeAction.crossFadeTo(nextAction, fade, true);
+      nextAction.fadeIn(fade);
     }
+    nextAction.play();
     this.activeAction = nextAction;
     this.activeGlbState = nextState;
   }
@@ -144,10 +153,10 @@ export class PlayerAnimator {
       return;
     }
 
-    // Mounted seated pose
-    if (state === 'RideIdle' || state === 'RideMove' || state === 'Mount') {
+    // Mounted seated pose (also preserved during Cast/SkillCast/Hit while mounted)
+    if (rideHeight > 0 || state === 'RideIdle' || state === 'RideMove' || state === 'Mount') {
       const bob = state === 'RideMove' ? Math.abs(Math.sin(this.phase)) * 0.04 : Math.sin(this.phase) * 0.02;
-      if (hips) hips.position.y = restHipsY + rideHeight + bob;
+      if (hips) hips.position.y = rideHeight + 0.06 + bob;
       lerpRot(hips, 0.06, 0, 0);
       lerpRot(spine, state === 'RideMove' ? 0.12 : 0.03);
       lerpRot(lUpperLeg, -1.15, 0, -0.22);
@@ -158,6 +167,20 @@ export class PlayerAnimator {
       lerpRot(rUpperArm, -0.35, 0, 0.15);
       lerpRot(lForearm, -0.35);
       lerpRot(rForearm, -0.25);
+      if (state === 'Cast' || state === 'SkillCast') {
+        const dur = Math.max(0.08, this.stateMachine.getOneShotDuration() || ANIM_CONFIGS[state].duration);
+        const t = Math.min(1, this.castPhase / dur);
+        const swing = Math.sin(t * Math.PI);
+        lerpRot(rUpperArm, -1.45 * swing + 0.35 * t, 0, 0.35 * swing);
+        lerpRot(rForearm, -0.35 * swing);
+        if (state === 'SkillCast') {
+          lerpRot(lUpperArm, -0.95 * swing, 0, -0.25 * swing);
+          lerpRot(chest, 0.12 * swing, 0.25 * swing, 0);
+        }
+      } else if (state === 'Hit') {
+        lerpRot(spine, -0.26);
+        lerpRot(head, -0.18);
+      }
       this.updateSecondaryBones(dt, state, quality);
       return;
     }

@@ -50,7 +50,10 @@ export class PlayerEquipment {
 
     let node: THREE.Object3D | null = null;
     if (config.assetKey && this.registry) {
-      const glb = this.registry.clone('outfits', config.assetKey) ?? this.registry.clone('accessories', config.assetKey);
+      const glb =
+        this.registry.clone('outfits', config.assetKey) ??
+        this.registry.clone('accessories', config.assetKey) ??
+        (config.slot === 'Back' ? this.registry.clone('artifacts', config.assetKey) : null);
       if (glb) {
         if (!this.validateAndBindSkinnedMeshes(glb)) {
           console.error(`[PlayerEquipment] Incompatible SkinnedMesh bone mapping for "${config.id}". Keeping default.`);
@@ -310,19 +313,18 @@ export class PlayerEquipment {
       return ringMesh;
     }
 
-    // Layered Body armor (chestplate + pauldrons + inner trim) replacing hidden base torso/arms
+    // Layered Body armor (chestplate + pauldrons + inner trim)
     const armorGroup = new THREE.Group();
-    const chestMat = new THREE.MeshStandardMaterial({ color, roughness: 0.65, metalness: 0.18 + tier * 0.04, flatShading: true });
-    const trimMat = new THREE.MeshStandardMaterial({ color: '#d8ad56', roughness: 0.45, metalness: 0.35, flatShading: true });
-    const chestPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.56, 6), chestMat);
-    chestPlate.position.set(0, -0.12, 0.22);
+    const chestMat = new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.22 + tier * 0.04 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: '#e6be58', roughness: 0.28, metalness: 0.75 });
+    const chestPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.23, 0.48, 16), chestMat);
+    chestPlate.position.set(0, -0.10, 0.02);
     chestPlate.castShadow = true;
-    const pauldronL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.24), trimMat);
-    pauldronL.position.set(-0.3, 0.1, 0.22);
-    pauldronL.rotation.z = 0.25;
+    const pauldronL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), trimMat);
+    pauldronL.scale.set(1.0, 0.75, 1.0);
+    pauldronL.position.set(-0.26, 0.10, 0.02);
     const pauldronR = pauldronL.clone();
-    pauldronR.position.x = 0.3;
-    pauldronR.rotation.z = -0.25;
+    pauldronR.position.x = 0.26;
     armorGroup.add(chestPlate, pauldronL, pauldronR);
     return armorGroup;
   }

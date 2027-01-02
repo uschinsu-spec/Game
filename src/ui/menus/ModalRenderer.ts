@@ -260,7 +260,7 @@ export function renderModalContent(
 
   if (s.activePanel === 'shop') {
     const shopItems = Object.values(ITEM_CATALOG)
-      .filter((item) => item.type === 'consumable' && typeof item.price === 'number')
+      .filter((item) => (item.type === 'consumable' || item.id.startsWith('mount_pb_')) && typeof item.price === 'number')
       .sort((a, b) => (a.tier ?? 1) - (b.tier ?? 1));
     const rows = shopItems
       .map(
