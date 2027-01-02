@@ -1,0 +1,32 @@
+[
+  {
+    "id": "q_diet_hac_lang",
+    "title": "Dẹp Loạn Rừng Trúc",
+    "description": "Tiêu diệt 3 con Hắc Lang quanh chân núi Thanh Vân.",
+    "targetMonsterId": "hac_lang",
+    "requiredCount": 3,
+    "expReward": 110,
+    "currencyReward": 80,
+    "itemRewardId": "dan_exp_luyen_khi"
+  },
+  {
+    "id": "q_san_linh_ho",
+    "title": "Thu Phục Linh Hồ",
+    "description": "Hạ gục 3 con Linh Hồ đang quấy phá gần bờ hồ.",
+    "targetMonsterId": "linh_ho",
+    "requiredCount": 3,
+    "expReward": 220,
+    "currencyReward": 160,
+    "itemRewardId": "weapon_t2"
+  },
+  {
+    "id": "q_tru_thiet_giap",
+    "title": "Trấn Áp Thiết Giáp Yêu",
+    "description": "Đánh bại 2 con Thiết Giáp Yêu canh giữ cổng cổ.",
+    "targetMonsterId": "thiet_giap_yeu",
+    "requiredCount": 2,
+    "expReward": 420,
+    "currencyReward": 320,
+    "itemRewardId": "beast_t2"
+  }
+]

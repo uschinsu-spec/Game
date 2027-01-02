@@ -1,0 +1,45 @@
+{
+  "id": "thanh_van_kiem_tu",
+  "name": "Thanh Vân Kiếm Tu",
+  "title": "Đệ Tử Ngoại Môn",
+  "baseStats": {
+    "level": 1,
+    "exp": 0,
+    "expToNext": 100,
+    "maxHp": 260,
+    "maxMp": 140,
+    "attack": 28,
+    "defense": 10,
+    "critChance": 0.14,
+    "critMultiplier": 1.65,
+    "moveSpeed": 6.4,
+    "attackRange": 2.9,
+    "attackCooldown": 0.72
+  },
+  "startingCurrency": 180,
+  "startingInventory": [
+    {
+      "itemId": "dan_hoi_huyet",
+      "quantity": 5
+    },
+    {
+      "itemId": "dan_hoi_linh",
+      "quantity": 5
+    },
+    {
+      "itemId": "dan_exp_luyen_khi",
+      "quantity": 2
+    }
+  ],
+  "startingEquipment": {
+    "helmet": "helmet_t1",
+    "necklace": "necklace_t1",
+    "armor": "armor_t1",
+    "boots": "boots_t1",
+    "weapon": "weapon_t1",
+    "ring": "ring_t1",
+    "artifact": "artifact_t1",
+    "spirit_beast": "beast_t1",
+    "mount": "mount_t1"
+  }
+}

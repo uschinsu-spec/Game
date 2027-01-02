@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#1d5d6e"/>
+      <stop offset="100%" stop-color="#0b1312"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="url(#g)" stroke="#5ce1e6" stroke-width="2.5"/>
+  <circle cx="32" cy="34" r="13" fill="#5ce1e6" opacity="0.9"/><polygon points="20,26 16,12 27,22" fill="#5ce1e6"/><polygon points="44,26 48,12 37,22" fill="#5ce1e6"/><circle cx="27" cy="32" r="2.5" fill="#0d1715"/><circle cx="37" cy="32" r="2.5" fill="#0d1715"/>
+  <rect x="40" y="42" width="20" height="18" rx="4" fill="#0d1715" stroke="#5ce1e6" stroke-width="1.5"/><text x="50" y="55" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#5ce1e6" text-anchor="middle">T2</text>
+</svg>

@@ -1,0 +1,93 @@
+[
+  {
+    "floor": 1,
+    "tier": 1,
+    "name": "Thanh Vân · Luyện Khí",
+    "recommendedLevel": 1,
+    "unlockKills": 4,
+    "hpMult": 1.0,
+    "atkMult": 1.0,
+    "rewardMult": 1.0,
+    "monsterIds": ["hac_lang", "linh_ho"],
+    "fogColor": "#9bc2be",
+    "groundColor": "#4f7349"
+  },
+  {
+    "floor": 2,
+    "tier": 2,
+    "name": "Trúc Lâm · Trúc Cơ",
+    "recommendedLevel": 4,
+    "unlockKills": 5,
+    "hpMult": 3.4,
+    "atkMult": 3.0,
+    "rewardMult": 3.2,
+    "monsterIds": ["hac_lang", "linh_ho"],
+    "fogColor": "#80b8b0",
+    "groundColor": "#3f6957"
+  },
+  {
+    "floor": 3,
+    "tier": 3,
+    "name": "Kim Đỉnh · Kim Đan",
+    "recommendedLevel": 7,
+    "unlockKills": 5,
+    "hpMult": 11.0,
+    "atkMult": 9.5,
+    "rewardMult": 10.5,
+    "monsterIds": ["linh_ho", "thiet_giap_yeu"],
+    "fogColor": "#c9b37e",
+    "groundColor": "#635c40"
+  },
+  {
+    "floor": 4,
+    "tier": 4,
+    "name": "Linh Uyên · Nguyên Anh",
+    "recommendedLevel": 10,
+    "unlockKills": 6,
+    "hpMult": 36.0,
+    "atkMult": 30.0,
+    "rewardMult": 34.0,
+    "monsterIds": ["hac_lang", "thiet_giap_yeu"],
+    "fogColor": "#c7946d",
+    "groundColor": "#634538"
+  },
+  {
+    "floor": 5,
+    "tier": 5,
+    "name": "Huyết Hải · Hóa Thần",
+    "recommendedLevel": 13,
+    "unlockKills": 6,
+    "hpMult": 120.0,
+    "atkMult": 98.0,
+    "rewardMult": 110.0,
+    "monsterIds": ["linh_ho", "thiet_giap_yeu"],
+    "fogColor": "#b57474",
+    "groundColor": "#593838"
+  },
+  {
+    "floor": 6,
+    "tier": 6,
+    "name": "Hư Không · Luyện Hư",
+    "recommendedLevel": 16,
+    "unlockKills": 7,
+    "hpMult": 390.0,
+    "atkMult": 310.0,
+    "rewardMult": 360.0,
+    "monsterIds": ["linh_ho", "thiet_giap_yeu"],
+    "fogColor": "#9a82ba",
+    "groundColor": "#4c3d61"
+  },
+  {
+    "floor": 7,
+    "tier": 7,
+    "name": "Cửu Thiên · Đại Thừa",
+    "recommendedLevel": 19,
+    "unlockKills": 8,
+    "hpMult": 1300.0,
+    "atkMult": 1020.0,
+    "rewardMult": 1200.0,
+    "monsterIds": ["hac_lang", "linh_ho", "thiet_giap_yeu"],
+    "fogColor": "#e3d19a",
+    "groundColor": "#5e573e"
+  }
+]

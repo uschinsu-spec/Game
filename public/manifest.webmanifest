@@ -1,0 +1,19 @@
+{
+  "name": "Tiên Đạo – Mobile 3D",
+  "short_name": "Tiên Đạo 3D",
+  "description": "Game nhập vai tiên hiệp 3D Low-poly phong cách Võ Lâm Truyền Kỳ 1 (Single-Player Offline)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#101a18",
+  "theme_color": "#14221f",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

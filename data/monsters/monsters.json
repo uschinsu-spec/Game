@@ -1,0 +1,77 @@
+[
+  {
+    "id": "hac_lang",
+    "name": "Hắc Lang",
+    "tier": "normal",
+    "realmTier": 1,
+    "level": 1,
+    "maxHp": 95,
+    "attack": 11,
+    "defense": 3,
+    "moveSpeed": 3.4,
+    "attackRange": 2.0,
+    "attackCooldown": 1.35,
+    "detectRadius": 9.5,
+    "leashRadius": 16,
+    "patrolRadius": 5.5,
+    "respawnSeconds": 5,
+    "expReward": 32,
+    "currencyReward": 18,
+    "scale": 1.0,
+    "bodyColor": "#2d3138",
+    "accentColor": "#9d2b2b",
+    "drops": [
+      { "itemId": "dan_hoi_huyet", "chance": 0.35, "quantity": 1 }
+    ]
+  },
+  {
+    "id": "linh_ho",
+    "name": "Linh Hồ",
+    "tier": "normal",
+    "realmTier": 1,
+    "level": 2,
+    "maxHp": 135,
+    "attack": 16,
+    "defense": 5,
+    "moveSpeed": 4.1,
+    "attackRange": 2.4,
+    "attackCooldown": 1.2,
+    "detectRadius": 10.5,
+    "leashRadius": 18,
+    "patrolRadius": 6.5,
+    "respawnSeconds": 6,
+    "expReward": 48,
+    "currencyReward": 26,
+    "scale": 1.05,
+    "bodyColor": "#d9d0c1",
+    "accentColor": "#45b8b0",
+    "drops": [
+      { "itemId": "dan_hoi_linh", "chance": 0.35, "quantity": 1 }
+    ]
+  },
+  {
+    "id": "thiet_giap_yeu",
+    "name": "Thiết Giáp Yêu",
+    "tier": "elite",
+    "realmTier": 1,
+    "level": 3,
+    "maxHp": 260,
+    "attack": 26,
+    "defense": 10,
+    "moveSpeed": 2.6,
+    "attackRange": 2.8,
+    "attackCooldown": 1.65,
+    "detectRadius": 11.5,
+    "leashRadius": 20,
+    "patrolRadius": 5.0,
+    "respawnSeconds": 7,
+    "expReward": 95,
+    "currencyReward": 65,
+    "scale": 1.38,
+    "bodyColor": "#49545c",
+    "accentColor": "#e0a943",
+    "drops": [
+      { "itemId": "dan_exp_luyen_khi", "chance": 0.4, "quantity": 1 }
+    ]
+  }
+]

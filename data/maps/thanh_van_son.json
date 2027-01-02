@@ -1,0 +1,44 @@
+{
+  "id": "thanh_van_son",
+  "name": "Thanh Vân Sơn",
+  "subtitle": "Sơn Môn Ngoại Cảnh",
+  "worldSize": 48,
+  "halfSize": 24,
+  "chunkSize": 24,
+  "playerSpawn": { "x": 0, "z": 4 },
+  "npc": {
+    "id": "npc_truong_lao",
+    "name": "Thanh Vân Trưởng Lão",
+    "title": "Truyền Công",
+    "x": -2.8,
+    "z": 1.8
+  },
+  "pond": {
+    "centerX": 9,
+    "centerZ": 6,
+    "radiusX": 4.8,
+    "radiusZ": 3.8
+  },
+  "bridge": {
+    "x": 9,
+    "z": 2.2,
+    "width": 2.6,
+    "length": 4.2
+  },
+  "pavilion": {
+    "x": -7,
+    "z": -3
+  },
+  "portal": {
+    "x": 0,
+    "z": -18,
+    "label": "Bí Cảnh Cấm Địa"
+  },
+  "spawnGroups": [
+    { "id": "sg_wolf_west", "monsterId": "hac_lang", "x": -10, "z": 7, "count": 3, "spread": 3.0 },
+    { "id": "sg_wolf_south", "monsterId": "hac_lang", "x": -3, "z": 14, "count": 3, "spread": 3.0 },
+    { "id": "sg_fox_east", "monsterId": "linh_ho", "x": 11, "z": -6, "count": 3, "spread": 3.0 },
+    { "id": "sg_fox_north", "monsterId": "linh_ho", "x": -10, "z": -10, "count": 3, "spread": 3.0 },
+    { "id": "sg_golem_gate", "monsterId": "thiet_giap_yeu", "x": 0, "z": -14, "count": 2, "spread": 3.5 }
+  ]
+}

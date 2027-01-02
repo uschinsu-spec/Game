@@ -1,0 +1,1192 @@
+[
+  {
+    "id": "dan_hoi_huyet",
+    "name": "Hồi Huyết Đan",
+    "type": "consumable",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "🔴",
+    "iconAsset": "./assets/icons/dan_hoi_huyet.svg",
+    "description": "Khôi phục ngay 35% Sinh Lực tối đa.",
+    "healHp": 120,
+    "healHpPct": 0.35,
+    "price": 25,
+    "stackable": true
+  },
+  {
+    "id": "dan_hoi_linh",
+    "name": "Hồi Linh Đan",
+    "type": "consumable",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "🔵",
+    "iconAsset": "./assets/icons/dan_hoi_linh.svg",
+    "description": "Khôi phục ngay 40% Linh Lực tối đa.",
+    "healMp": 75,
+    "healMpPct": 0.4,
+    "price": 25,
+    "stackable": true
+  },
+  {
+    "id": "dan_exp_luyen_khi",
+    "name": "Tụ Khí Đan (Cấp 1)",
+    "type": "consumable",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "🟢",
+    "iconAsset": "./assets/icons/dan_exp_luyen_khi.svg",
+    "description": "Đan dược Luyện Khí: tăng ngay 120 Tu Vi (EXP).",
+    "gainExp": 120,
+    "price": 50,
+    "stackable": true
+  },
+  {
+    "id": "dan_exp_truc_co",
+    "name": "Trúc Cơ Đan (Cấp 2)",
+    "type": "consumable",
+    "tier": 2,
+    "rarity": "common",
+    "icon": "💠",
+    "iconAsset": "./assets/icons/dan_exp_truc_co.svg",
+    "description": "Đan dược Trúc Cơ: tăng ngay 384 Tu Vi (EXP).",
+    "gainExp": 384,
+    "price": 150,
+    "stackable": true
+  },
+  {
+    "id": "dan_exp_kim_dan",
+    "name": "Kim Đan Linh Dược (Cấp 3)",
+    "type": "consumable",
+    "tier": 3,
+    "rarity": "uncommon",
+    "icon": "🟡",
+    "iconAsset": "./assets/icons/dan_exp_kim_dan.svg",
+    "description": "Đan dược Kim Đan: tăng ngay 1.229 Tu Vi (EXP).",
+    "gainExp": 1229,
+    "price": 450,
+    "stackable": true
+  },
+  {
+    "id": "dan_exp_nguyen_anh",
+    "name": "Nguyên Anh Tiên Đan (Cấp 4)",
+    "type": "consumable",
+    "tier": 4,
+    "rarity": "uncommon",
+    "icon": "🟠",
+    "iconAsset": "./assets/icons/dan_exp_nguyen_anh.svg",
+    "description": "Đan dược Nguyên Anh: tăng ngay 3.932 Tu Vi (EXP).",
+    "gainExp": 3932,
+    "price": 1350,
+    "stackable": true
+  },
+  {
+    "id": "dan_exp_hoa_than",
+    "name": "Hóa Thần Thánh Đan (Cấp 5)",
+    "type": "consumable",
+    "tier": 5,
+    "rarity": "rare",
+    "icon": "🔥",
+    "iconAsset": "./assets/icons/dan_exp_hoa_than.svg",
+    "description": "Đan dược Hóa Thần: tăng ngay 12.583 Tu Vi (EXP).",
+    "gainExp": 12583,
+    "price": 4050,
+    "stackable": true
+  },
+  {
+    "id": "dan_exp_luyen_hu",
+    "name": "Luyện Hư Đạo Đan (Cấp 6)",
+    "type": "consumable",
+    "tier": 6,
+    "rarity": "rare",
+    "icon": "🟣",
+    "iconAsset": "./assets/icons/dan_exp_luyen_hu.svg",
+    "description": "Đan dược Luyện Hư: tăng ngay 40.265 Tu Vi (EXP).",
+    "gainExp": 40265,
+    "price": 12150,
+    "stackable": true
+  },
+  {
+    "id": "dan_exp_dai_thua",
+    "name": "Đại Thừa Tạo Hóa Đan (Cấp 7)",
+    "type": "consumable",
+    "tier": 7,
+    "rarity": "rare",
+    "icon": "✨",
+    "iconAsset": "./assets/icons/dan_exp_dai_thua.svg",
+    "description": "Đan dược Đại Thừa: tăng ngay 128.849 Tu Vi (EXP).",
+    "gainExp": 128849,
+    "price": 36450,
+    "stackable": true
+  },
+  {
+    "id": "weapon_t1",
+    "name": "Thanh Vân Kiếm",
+    "type": "weapon",
+    "slot": "weapon",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "🗡️",
+    "iconAsset": "./assets/icons/weapon_t1.svg",
+    "description": "Thanh Vân Kiếm · Cảnh giới Luyện Khí (Cấp 1).",
+    "stats": {
+      "attack": 10,
+      "critChance": 0.02
+    },
+    "price": 120
+  },
+  {
+    "id": "weapon_t2",
+    "name": "Hàn Băng Trúc Cơ Kiếm",
+    "type": "weapon",
+    "slot": "weapon",
+    "tier": 2,
+    "rarity": "common",
+    "icon": "🗡️",
+    "iconAsset": "./assets/icons/weapon_t2.svg",
+    "description": "Hàn Băng Trúc Cơ Kiếm · Cảnh giới Trúc Cơ (Cấp 2).",
+    "stats": {
+      "attack": 34,
+      "critChance": 0.045
+    },
+    "price": 372
+  },
+  {
+    "id": "weapon_t3",
+    "name": "Kim Ô Đoạn Nhạc Kiếm",
+    "type": "weapon",
+    "slot": "weapon",
+    "tier": 3,
+    "rarity": "uncommon",
+    "icon": "⚔️",
+    "iconAsset": "./assets/icons/weapon_t3.svg",
+    "description": "Kim Ô Đoạn Nhạc Kiếm · Cảnh giới Kim Đan (Cấp 3).",
+    "stats": {
+      "attack": 110,
+      "critChance": 0.07
+    },
+    "price": 1153
+  },
+  {
+    "id": "weapon_t4",
+    "name": "Nguyên Anh Tru Yêu Kiếm",
+    "type": "weapon",
+    "slot": "weapon",
+    "tier": 4,
+    "rarity": "uncommon",
+    "icon": "⚔️",
+    "iconAsset": "./assets/icons/weapon_t4.svg",
+    "description": "Nguyên Anh Tru Yêu Kiếm · Cảnh giới Nguyên Anh (Cấp 4).",
+    "stats": {
+      "attack": 360,
+      "critChance": 0.095
+    },
+    "price": 3575
+  },
+  {
+    "id": "weapon_t5",
+    "name": "Hóa Thần Phần Thiên Kiếm",
+    "type": "weapon",
+    "slot": "weapon",
+    "tier": 5,
+    "rarity": "rare",
+    "icon": "⚔️",
+    "iconAsset": "./assets/icons/weapon_t5.svg",
+    "description": "Hóa Thần Phần Thiên Kiếm · Cảnh giới Hóa Thần (Cấp 5).",
+    "stats": {
+      "attack": 1200,
+      "critChance": 0.12
+    },
+    "price": 11082
+  },
+  {
+    "id": "weapon_t6",
+    "name": "Luyện Hư Phá Không Kiếm",
+    "type": "weapon",
+    "slot": "weapon",
+    "tier": 6,
+    "rarity": "rare",
+    "icon": "⚔️",
+    "iconAsset": "./assets/icons/weapon_t6.svg",
+    "description": "Luyện Hư Phá Không Kiếm · Cảnh giới Luyện Hư (Cấp 6).",
+    "stats": {
+      "attack": 3900,
+      "critChance": 0.145
+    },
+    "price": 34355
+  },
+  {
+    "id": "weapon_t7",
+    "name": "Đại Thừa Thái Cổ Thần Kiếm",
+    "type": "weapon",
+    "slot": "weapon",
+    "tier": 7,
+    "rarity": "rare",
+    "icon": "⚔️",
+    "iconAsset": "./assets/icons/weapon_t7.svg",
+    "description": "Đại Thừa Thái Cổ Thần Kiếm · Cảnh giới Đại Thừa (Cấp 7).",
+    "stats": {
+      "attack": 13000,
+      "critChance": 0.17
+    },
+    "price": 106500
+  },
+  {
+    "id": "armor_t1",
+    "name": "Thanh Y Đạo Bào",
+    "type": "armor",
+    "slot": "armor",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "🥋",
+    "iconAsset": "./assets/icons/armor_t1.svg",
+    "description": "Thanh Y Đạo Bào · Cảnh giới Luyện Khí (Cấp 1).",
+    "stats": {
+      "defense": 6,
+      "maxHp": 45,
+      "maxMp": 20
+    },
+    "price": 110
+  },
+  {
+    "id": "armor_t2",
+    "name": "Linh Vũ Trúc Cơ Giáp",
+    "type": "armor",
+    "slot": "armor",
+    "tier": 2,
+    "rarity": "common",
+    "icon": "🥋",
+    "iconAsset": "./assets/icons/armor_t2.svg",
+    "description": "Linh Vũ Trúc Cơ Giáp · Cảnh giới Trúc Cơ (Cấp 2).",
+    "stats": {
+      "defense": 20,
+      "maxHp": 153,
+      "maxMp": 68
+    },
+    "price": 341
+  },
+  {
+    "id": "armor_t3",
+    "name": "Kim Ti Hộ Tâm Bào",
+    "type": "armor",
+    "slot": "armor",
+    "tier": 3,
+    "rarity": "uncommon",
+    "icon": "👘",
+    "iconAsset": "./assets/icons/armor_t3.svg",
+    "description": "Kim Ti Hộ Tâm Bào · Cảnh giới Kim Đan (Cấp 3).",
+    "stats": {
+      "defense": 66,
+      "maxHp": 495,
+      "maxMp": 220
+    },
+    "price": 1057
+  },
+  {
+    "id": "armor_t4",
+    "name": "Huyền Quang Nguyên Anh Giáp",
+    "type": "armor",
+    "slot": "armor",
+    "tier": 4,
+    "rarity": "uncommon",
+    "icon": "👘",
+    "iconAsset": "./assets/icons/armor_t4.svg",
+    "description": "Huyền Quang Nguyên Anh Giáp · Cảnh giới Nguyên Anh (Cấp 4).",
+    "stats": {
+      "defense": 216,
+      "maxHp": 1620,
+      "maxMp": 720
+    },
+    "price": 3277
+  },
+  {
+    "id": "armor_t5",
+    "name": "Chu Tước Hóa Thần Bào",
+    "type": "armor",
+    "slot": "armor",
+    "tier": 5,
+    "rarity": "rare",
+    "icon": "👘",
+    "iconAsset": "./assets/icons/armor_t5.svg",
+    "description": "Chu Tước Hóa Thần Bào · Cảnh giới Hóa Thần (Cấp 5).",
+    "stats": {
+      "defense": 720,
+      "maxHp": 5400,
+      "maxMp": 2400
+    },
+    "price": 10159
+  },
+  {
+    "id": "armor_t6",
+    "name": "Tinh Hà Luyện Hư Giáp",
+    "type": "armor",
+    "slot": "armor",
+    "tier": 6,
+    "rarity": "rare",
+    "icon": "👘",
+    "iconAsset": "./assets/icons/armor_t6.svg",
+    "description": "Tinh Hà Luyện Hư Giáp · Cảnh giới Luyện Hư (Cấp 6).",
+    "stats": {
+      "defense": 2340,
+      "maxHp": 17550,
+      "maxMp": 7800
+    },
+    "price": 31492
+  },
+  {
+    "id": "armor_t7",
+    "name": "Cửu Thiên Đại Thừa Tiên Y",
+    "type": "armor",
+    "slot": "armor",
+    "tier": 7,
+    "rarity": "rare",
+    "icon": "👘",
+    "iconAsset": "./assets/icons/armor_t7.svg",
+    "description": "Cửu Thiên Đại Thừa Tiên Y · Cảnh giới Đại Thừa (Cấp 7).",
+    "stats": {
+      "defense": 7800,
+      "maxHp": 58500,
+      "maxMp": 26000
+    },
+    "price": 97625
+  },
+  {
+    "id": "helmet_t1",
+    "name": "Thanh Vân Đạo Quán",
+    "type": "helmet",
+    "slot": "helmet",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "🪖",
+    "iconAsset": "./assets/icons/helmet_t1.svg",
+    "description": "Thanh Vân Đạo Quán · Cảnh giới Luyện Khí (Cấp 1).",
+    "stats": {
+      "defense": 4,
+      "maxHp": 32,
+      "maxMp": 22
+    },
+    "price": 95
+  },
+  {
+    "id": "helmet_t2",
+    "name": "Hàn Ngọc Phát Quán",
+    "type": "helmet",
+    "slot": "helmet",
+    "tier": 2,
+    "rarity": "common",
+    "icon": "🪖",
+    "iconAsset": "./assets/icons/helmet_t2.svg",
+    "description": "Hàn Ngọc Phát Quán · Cảnh giới Trúc Cơ (Cấp 2).",
+    "stats": {
+      "defense": 14,
+      "maxHp": 109,
+      "maxMp": 75
+    },
+    "price": 294
+  },
+  {
+    "id": "helmet_t3",
+    "name": "Kim Ô Chiến Khôi",
+    "type": "helmet",
+    "slot": "helmet",
+    "tier": 3,
+    "rarity": "uncommon",
+    "icon": "🪖",
+    "iconAsset": "./assets/icons/helmet_t3.svg",
+    "description": "Kim Ô Chiến Khôi · Cảnh giới Kim Đan (Cấp 3).",
+    "stats": {
+      "defense": 44,
+      "maxHp": 352,
+      "maxMp": 242
+    },
+    "price": 913
+  },
+  {
+    "id": "helmet_t4",
+    "name": "Tử Vi Tiên Quán",
+    "type": "helmet",
+    "slot": "helmet",
+    "tier": 4,
+    "rarity": "uncommon",
+    "icon": "👑",
+    "iconAsset": "./assets/icons/helmet_t4.svg",
+    "description": "Tử Vi Tiên Quán · Cảnh giới Nguyên Anh (Cấp 4).",
+    "stats": {
+      "defense": 144,
+      "maxHp": 1152,
+      "maxMp": 792
+    },
+    "price": 2830
+  },
+  {
+    "id": "helmet_t5",
+    "name": "Hóa Thần Phượng Quán",
+    "type": "helmet",
+    "slot": "helmet",
+    "tier": 5,
+    "rarity": "rare",
+    "icon": "👑",
+    "iconAsset": "./assets/icons/helmet_t5.svg",
+    "description": "Hóa Thần Phượng Quán · Cảnh giới Hóa Thần (Cấp 5).",
+    "stats": {
+      "defense": 480,
+      "maxHp": 3840,
+      "maxMp": 2640
+    },
+    "price": 8773
+  },
+  {
+    "id": "helmet_t6",
+    "name": "Hư Không Tinh Khôi",
+    "type": "helmet",
+    "slot": "helmet",
+    "tier": 6,
+    "rarity": "rare",
+    "icon": "👑",
+    "iconAsset": "./assets/icons/helmet_t6.svg",
+    "description": "Hư Không Tinh Khôi · Cảnh giới Luyện Hư (Cấp 6).",
+    "stats": {
+      "defense": 1560,
+      "maxHp": 12480,
+      "maxMp": 8580
+    },
+    "price": 27198
+  },
+  {
+    "id": "helmet_t7",
+    "name": "Thái Cổ Chí Tôn Miện",
+    "type": "helmet",
+    "slot": "helmet",
+    "tier": 7,
+    "rarity": "rare",
+    "icon": "👑",
+    "iconAsset": "./assets/icons/helmet_t7.svg",
+    "description": "Thái Cổ Chí Tôn Miện · Cảnh giới Đại Thừa (Cấp 7).",
+    "stats": {
+      "defense": 5200,
+      "maxHp": 41600,
+      "maxMp": 28600
+    },
+    "price": 84313
+  },
+  {
+    "id": "boots_t1",
+    "name": "Thanh Phong Ngoa",
+    "type": "boots",
+    "slot": "boots",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "👢",
+    "iconAsset": "./assets/icons/boots_t1.svg",
+    "description": "Thanh Phong Ngoa · Cảnh giới Luyện Khí (Cấp 1).",
+    "stats": {
+      "moveSpeed": 0.25,
+      "defense": 3,
+      "maxHp": 24
+    },
+    "price": 90
+  },
+  {
+    "id": "boots_t2",
+    "name": "Vân Hạc Lý",
+    "type": "boots",
+    "slot": "boots",
+    "tier": 2,
+    "rarity": "common",
+    "icon": "👢",
+    "iconAsset": "./assets/icons/boots_t2.svg",
+    "description": "Vân Hạc Lý · Cảnh giới Trúc Cơ (Cấp 2).",
+    "stats": {
+      "moveSpeed": 0.39,
+      "defense": 10,
+      "maxHp": 82
+    },
+    "price": 279
+  },
+  {
+    "id": "boots_t3",
+    "name": "Kim Giác Chiến Ngoa",
+    "type": "boots",
+    "slot": "boots",
+    "tier": 3,
+    "rarity": "uncommon",
+    "icon": "👢",
+    "iconAsset": "./assets/icons/boots_t3.svg",
+    "description": "Kim Giác Chiến Ngoa · Cảnh giới Kim Đan (Cấp 3).",
+    "stats": {
+      "moveSpeed": 0.53,
+      "defense": 33,
+      "maxHp": 264
+    },
+    "price": 865
+  },
+  {
+    "id": "boots_t4",
+    "name": "Nguyên Anh Đạp Vân Ngoa",
+    "type": "boots",
+    "slot": "boots",
+    "tier": 4,
+    "rarity": "uncommon",
+    "icon": "👢",
+    "iconAsset": "./assets/icons/boots_t4.svg",
+    "description": "Nguyên Anh Đạp Vân Ngoa · Cảnh giới Nguyên Anh (Cấp 4).",
+    "stats": {
+      "moveSpeed": 0.67,
+      "defense": 108,
+      "maxHp": 864
+    },
+    "price": 2681
+  },
+  {
+    "id": "boots_t5",
+    "name": "Lôi Hỏa Thần Ngoa",
+    "type": "boots",
+    "slot": "boots",
+    "tier": 5,
+    "rarity": "rare",
+    "icon": "👢",
+    "iconAsset": "./assets/icons/boots_t5.svg",
+    "description": "Lôi Hỏa Thần Ngoa · Cảnh giới Hóa Thần (Cấp 5).",
+    "stats": {
+      "moveSpeed": 0.81,
+      "defense": 360,
+      "maxHp": 2880
+    },
+    "price": 8312
+  },
+  {
+    "id": "boots_t6",
+    "name": "Luyện Hư Bộ Không Ngoa",
+    "type": "boots",
+    "slot": "boots",
+    "tier": 6,
+    "rarity": "rare",
+    "icon": "👢",
+    "iconAsset": "./assets/icons/boots_t6.svg",
+    "description": "Luyện Hư Bộ Không Ngoa · Cảnh giới Luyện Hư (Cấp 6).",
+    "stats": {
+      "moveSpeed": 0.95,
+      "defense": 1170,
+      "maxHp": 9360
+    },
+    "price": 25766
+  },
+  {
+    "id": "boots_t7",
+    "name": "Cửu Thiên Phi Tiên Ngoa",
+    "type": "boots",
+    "slot": "boots",
+    "tier": 7,
+    "rarity": "rare",
+    "icon": "👢",
+    "iconAsset": "./assets/icons/boots_t7.svg",
+    "description": "Cửu Thiên Phi Tiên Ngoa · Cảnh giới Đại Thừa (Cấp 7).",
+    "stats": {
+      "moveSpeed": 1.09,
+      "defense": 3900,
+      "maxHp": 31200
+    },
+    "price": 79875
+  },
+  {
+    "id": "necklace_t1",
+    "name": "Thanh Ngọc Hạng Liên",
+    "type": "necklace",
+    "slot": "necklace",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "📿",
+    "iconAsset": "./assets/icons/necklace_t1.svg",
+    "description": "Thanh Ngọc Hạng Liên · Cảnh giới Luyện Khí (Cấp 1).",
+    "stats": {
+      "maxMp": 32,
+      "attack": 4,
+      "critChance": 0.01
+    },
+    "price": 105
+  },
+  {
+    "id": "necklace_t2",
+    "name": "Bích Thủy Linh Liên",
+    "type": "necklace",
+    "slot": "necklace",
+    "tier": 2,
+    "rarity": "common",
+    "icon": "📿",
+    "iconAsset": "./assets/icons/necklace_t2.svg",
+    "description": "Bích Thủy Linh Liên · Cảnh giới Trúc Cơ (Cấp 2).",
+    "stats": {
+      "maxMp": 109,
+      "attack": 14,
+      "critChance": 0.025
+    },
+    "price": 326
+  },
+  {
+    "id": "necklace_t3",
+    "name": "Kim Đan Tụ Hồn Liên",
+    "type": "necklace",
+    "slot": "necklace",
+    "tier": 3,
+    "rarity": "uncommon",
+    "icon": "📿",
+    "iconAsset": "./assets/icons/necklace_t3.svg",
+    "description": "Kim Đan Tụ Hồn Liên · Cảnh giới Kim Đan (Cấp 3).",
+    "stats": {
+      "maxMp": 352,
+      "attack": 44,
+      "critChance": 0.04
+    },
+    "price": 1009
+  },
+  {
+    "id": "necklace_t4",
+    "name": "Nguyên Anh Phá Ma Liên",
+    "type": "necklace",
+    "slot": "necklace",
+    "tier": 4,
+    "rarity": "uncommon",
+    "icon": "📿",
+    "iconAsset": "./assets/icons/necklace_t4.svg",
+    "description": "Nguyên Anh Phá Ma Liên · Cảnh giới Nguyên Anh (Cấp 4).",
+    "stats": {
+      "maxMp": 1152,
+      "attack": 144,
+      "critChance": 0.055
+    },
+    "price": 3128
+  },
+  {
+    "id": "necklace_t5",
+    "name": "Chu Tước Huyết Liên",
+    "type": "necklace",
+    "slot": "necklace",
+    "tier": 5,
+    "rarity": "rare",
+    "icon": "📿",
+    "iconAsset": "./assets/icons/necklace_t5.svg",
+    "description": "Chu Tước Huyết Liên · Cảnh giới Hóa Thần (Cấp 5).",
+    "stats": {
+      "maxMp": 3840,
+      "attack": 480,
+      "critChance": 0.07
+    },
+    "price": 9697
+  },
+  {
+    "id": "necklace_t6",
+    "name": "Tinh Hà Đạo Liên",
+    "type": "necklace",
+    "slot": "necklace",
+    "tier": 6,
+    "rarity": "rare",
+    "icon": "📿",
+    "iconAsset": "./assets/icons/necklace_t6.svg",
+    "description": "Tinh Hà Đạo Liên · Cảnh giới Luyện Hư (Cấp 6).",
+    "stats": {
+      "maxMp": 12480,
+      "attack": 1560,
+      "critChance": 0.085
+    },
+    "price": 30061
+  },
+  {
+    "id": "necklace_t7",
+    "name": "Thái Cổ Hồng Mông Liên",
+    "type": "necklace",
+    "slot": "necklace",
+    "tier": 7,
+    "rarity": "rare",
+    "icon": "📿",
+    "iconAsset": "./assets/icons/necklace_t7.svg",
+    "description": "Thái Cổ Hồng Mông Liên · Cảnh giới Đại Thừa (Cấp 7).",
+    "stats": {
+      "maxMp": 41600,
+      "attack": 5200,
+      "critChance": 0.1
+    },
+    "price": 93188
+  },
+  {
+    "id": "ring_t1",
+    "name": "Linh Khí Giới Chỉ",
+    "type": "ring",
+    "slot": "ring",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "💍",
+    "iconAsset": "./assets/icons/ring_t1.svg",
+    "description": "Linh Khí Giới Chỉ · Cảnh giới Luyện Khí (Cấp 1).",
+    "stats": {
+      "attack": 6,
+      "critChance": 0.02,
+      "maxHp": 18
+    },
+    "price": 115
+  },
+  {
+    "id": "ring_t2",
+    "name": "Trúc Cơ Ngọc Giới",
+    "type": "ring",
+    "slot": "ring",
+    "tier": 2,
+    "rarity": "common",
+    "icon": "💍",
+    "iconAsset": "./assets/icons/ring_t2.svg",
+    "description": "Trúc Cơ Ngọc Giới · Cảnh giới Trúc Cơ (Cấp 2).",
+    "stats": {
+      "attack": 20,
+      "critChance": 0.04,
+      "maxHp": 61
+    },
+    "price": 356
+  },
+  {
+    "id": "ring_t3",
+    "name": "Kim Đan Chiến Giới",
+    "type": "ring",
+    "slot": "ring",
+    "tier": 3,
+    "rarity": "uncommon",
+    "icon": "💍",
+    "iconAsset": "./assets/icons/ring_t3.svg",
+    "description": "Kim Đan Chiến Giới · Cảnh giới Kim Đan (Cấp 3).",
+    "stats": {
+      "attack": 66,
+      "critChance": 0.06,
+      "maxHp": 198
+    },
+    "price": 1105
+  },
+  {
+    "id": "ring_t4",
+    "name": "Nguyên Anh Thần Giới",
+    "type": "ring",
+    "slot": "ring",
+    "tier": 4,
+    "rarity": "uncommon",
+    "icon": "💍",
+    "iconAsset": "./assets/icons/ring_t4.svg",
+    "description": "Nguyên Anh Thần Giới · Cảnh giới Nguyên Anh (Cấp 4).",
+    "stats": {
+      "attack": 216,
+      "critChance": 0.08,
+      "maxHp": 648
+    },
+    "price": 3426
+  },
+  {
+    "id": "ring_t5",
+    "name": "Hóa Thần Ma Giới",
+    "type": "ring",
+    "slot": "ring",
+    "tier": 5,
+    "rarity": "rare",
+    "icon": "💍",
+    "iconAsset": "./assets/icons/ring_t5.svg",
+    "description": "Hóa Thần Ma Giới · Cảnh giới Hóa Thần (Cấp 5).",
+    "stats": {
+      "attack": 720,
+      "critChance": 0.1,
+      "maxHp": 2160
+    },
+    "price": 10620
+  },
+  {
+    "id": "ring_t6",
+    "name": "Luyện Hư Không Giới",
+    "type": "ring",
+    "slot": "ring",
+    "tier": 6,
+    "rarity": "rare",
+    "icon": "💍",
+    "iconAsset": "./assets/icons/ring_t6.svg",
+    "description": "Luyện Hư Không Giới · Cảnh giới Luyện Hư (Cấp 6).",
+    "stats": {
+      "attack": 2340,
+      "critChance": 0.12,
+      "maxHp": 7020
+    },
+    "price": 32924
+  },
+  {
+    "id": "ring_t7",
+    "name": "Đại Thừa Vĩnh Hằng Giới",
+    "type": "ring",
+    "slot": "ring",
+    "tier": 7,
+    "rarity": "rare",
+    "icon": "💍",
+    "iconAsset": "./assets/icons/ring_t7.svg",
+    "description": "Đại Thừa Vĩnh Hằng Giới · Cảnh giới Đại Thừa (Cấp 7).",
+    "stats": {
+      "attack": 7800,
+      "critChance": 0.14,
+      "maxHp": 23400
+    },
+    "price": 102063
+  },
+  {
+    "id": "artifact_t1",
+    "name": "Ngọc Bội Linh Khí",
+    "type": "artifact",
+    "slot": "artifact",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "🧿",
+    "iconAsset": "./assets/icons/artifact_t1.svg",
+    "description": "Ngọc Bội Linh Khí · Cảnh giới Luyện Khí (Cấp 1).",
+    "stats": {
+      "attack": 5,
+      "defense": 4,
+      "maxMp": 35,
+      "critChance": 0.01
+    },
+    "price": 160
+  },
+  {
+    "id": "artifact_t2",
+    "name": "Hàn Ngọc Phù Ấn",
+    "type": "artifact",
+    "slot": "artifact",
+    "tier": 2,
+    "rarity": "common",
+    "icon": "🧿",
+    "iconAsset": "./assets/icons/artifact_t2.svg",
+    "description": "Hàn Ngọc Phù Ấn · Cảnh giới Trúc Cơ (Cấp 2).",
+    "stats": {
+      "attack": 17,
+      "defense": 14,
+      "maxMp": 119,
+      "critChance": 0.03
+    },
+    "price": 496
+  },
+  {
+    "id": "artifact_t3",
+    "name": "Kim Đan Hồ Lô",
+    "type": "artifact",
+    "slot": "artifact",
+    "tier": 3,
+    "rarity": "uncommon",
+    "icon": "🧿",
+    "iconAsset": "./assets/icons/artifact_t3.svg",
+    "description": "Kim Đan Hồ Lô · Cảnh giới Kim Đan (Cấp 3).",
+    "stats": {
+      "attack": 55,
+      "defense": 44,
+      "maxMp": 385,
+      "critChance": 0.05
+    },
+    "price": 1538
+  },
+  {
+    "id": "artifact_t4",
+    "name": "Tử Kim Bát Quái Kính",
+    "type": "artifact",
+    "slot": "artifact",
+    "tier": 4,
+    "rarity": "uncommon",
+    "icon": "🔮",
+    "iconAsset": "./assets/icons/artifact_t4.svg",
+    "description": "Tử Kim Bát Quái Kính · Cảnh giới Nguyên Anh (Cấp 4).",
+    "stats": {
+      "attack": 180,
+      "defense": 144,
+      "maxMp": 1260,
+      "critChance": 0.07
+    },
+    "price": 4767
+  },
+  {
+    "id": "artifact_t5",
+    "name": "Hóa Thần Đông Hoàng Chung",
+    "type": "artifact",
+    "slot": "artifact",
+    "tier": 5,
+    "rarity": "rare",
+    "icon": "🔮",
+    "iconAsset": "./assets/icons/artifact_t5.svg",
+    "description": "Hóa Thần Đông Hoàng Chung · Cảnh giới Hóa Thần (Cấp 5).",
+    "stats": {
+      "attack": 600,
+      "defense": 480,
+      "maxMp": 4200,
+      "critChance": 0.09
+    },
+    "price": 14776
+  },
+  {
+    "id": "artifact_t6",
+    "name": "Luyện Hư Hỗn Độn Ấn",
+    "type": "artifact",
+    "slot": "artifact",
+    "tier": 6,
+    "rarity": "rare",
+    "icon": "🔮",
+    "iconAsset": "./assets/icons/artifact_t6.svg",
+    "description": "Luyện Hư Hỗn Độn Ấn · Cảnh giới Luyện Hư (Cấp 6).",
+    "stats": {
+      "attack": 1950,
+      "defense": 1560,
+      "maxMp": 13650,
+      "critChance": 0.11
+    },
+    "price": 45807
+  },
+  {
+    "id": "artifact_t7",
+    "name": "Đại Thừa Tạo Hóa Thần Đỉnh",
+    "type": "artifact",
+    "slot": "artifact",
+    "tier": 7,
+    "rarity": "rare",
+    "icon": "🔮",
+    "iconAsset": "./assets/icons/artifact_t7.svg",
+    "description": "Đại Thừa Tạo Hóa Thần Đỉnh · Cảnh giới Đại Thừa (Cấp 7).",
+    "stats": {
+      "attack": 6500,
+      "defense": 5200,
+      "maxMp": 45500,
+      "critChance": 0.13
+    },
+    "price": 142001
+  },
+  {
+    "id": "beast_t1",
+    "name": "Thanh Mao Hồ",
+    "type": "spirit_beast",
+    "slot": "spirit_beast",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "🦊",
+    "iconAsset": "./assets/icons/beast_t1.svg",
+    "description": "Thanh Mao Hồ · Cảnh giới Luyện Khí (Cấp 1).",
+    "stats": {
+      "attack": 7,
+      "maxHp": 35,
+      "critChance": 0.02
+    },
+    "price": 200
+  },
+  {
+    "id": "beast_t2",
+    "name": "Bích Ngọc Xà",
+    "type": "spirit_beast",
+    "slot": "spirit_beast",
+    "tier": 2,
+    "rarity": "common",
+    "icon": "🦊",
+    "iconAsset": "./assets/icons/beast_t2.svg",
+    "description": "Bích Ngọc Xà · Cảnh giới Trúc Cơ (Cấp 2).",
+    "stats": {
+      "attack": 24,
+      "maxHp": 119,
+      "critChance": 0.035
+    },
+    "price": 620
+  },
+  {
+    "id": "beast_t3",
+    "name": "Kim Sí Điểu",
+    "type": "spirit_beast",
+    "slot": "spirit_beast",
+    "tier": 3,
+    "rarity": "uncommon",
+    "icon": "🦊",
+    "iconAsset": "./assets/icons/beast_t3.svg",
+    "description": "Kim Sí Điểu · Cảnh giới Kim Đan (Cấp 3).",
+    "stats": {
+      "attack": 77,
+      "maxHp": 385,
+      "critChance": 0.05
+    },
+    "price": 1922
+  },
+  {
+    "id": "beast_t4",
+    "name": "Huyền Băng Bạch Hổ",
+    "type": "spirit_beast",
+    "slot": "spirit_beast",
+    "tier": 4,
+    "rarity": "uncommon",
+    "icon": "🦊",
+    "iconAsset": "./assets/icons/beast_t4.svg",
+    "description": "Huyền Băng Bạch Hổ · Cảnh giới Nguyên Anh (Cấp 4).",
+    "stats": {
+      "attack": 252,
+      "maxHp": 1260,
+      "critChance": 0.065
+    },
+    "price": 5958
+  },
+  {
+    "id": "beast_t5",
+    "name": "Xích Diễm Hỏa Lân",
+    "type": "spirit_beast",
+    "slot": "spirit_beast",
+    "tier": 5,
+    "rarity": "rare",
+    "icon": "🦊",
+    "iconAsset": "./assets/icons/beast_t5.svg",
+    "description": "Xích Diễm Hỏa Lân · Cảnh giới Hóa Thần (Cấp 5).",
+    "stats": {
+      "attack": 840,
+      "maxHp": 4200,
+      "critChance": 0.08
+    },
+    "price": 18470
+  },
+  {
+    "id": "beast_t6",
+    "name": "Cửu Vĩ Thiên Hồ",
+    "type": "spirit_beast",
+    "slot": "spirit_beast",
+    "tier": 6,
+    "rarity": "rare",
+    "icon": "🐉",
+    "iconAsset": "./assets/icons/beast_t6.svg",
+    "description": "Cửu Vĩ Thiên Hồ · Cảnh giới Luyện Hư (Cấp 6).",
+    "stats": {
+      "attack": 2730,
+      "maxHp": 13650,
+      "critChance": 0.095
+    },
+    "price": 57258
+  },
+  {
+    "id": "beast_t7",
+    "name": "Thái Cổ Chân Long",
+    "type": "spirit_beast",
+    "slot": "spirit_beast",
+    "tier": 7,
+    "rarity": "rare",
+    "icon": "🐉",
+    "iconAsset": "./assets/icons/beast_t7.svg",
+    "description": "Thái Cổ Chân Long · Cảnh giới Đại Thừa (Cấp 7).",
+    "stats": {
+      "attack": 9100,
+      "maxHp": 45500,
+      "critChance": 0.11
+    },
+    "price": 177501
+  },
+  {
+    "id": "mount_t1",
+    "name": "Thanh Phong Mã",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 1,
+    "rarity": "common",
+    "icon": "🐎",
+    "iconAsset": "./assets/icons/mount_t1.svg",
+    "description": "Thanh Phong Mã · Cảnh giới Luyện Khí (Cấp 1).",
+    "stats": {
+      "moveSpeed": 0.55,
+      "maxHp": 55,
+      "defense": 3
+    },
+    "price": 180
+  },
+  {
+    "id": "mount_t2",
+    "name": "Hàn Vân Hạc",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 2,
+    "rarity": "common",
+    "icon": "🐎",
+    "iconAsset": "./assets/icons/mount_t2.svg",
+    "description": "Hàn Vân Hạc · Cảnh giới Trúc Cơ (Cấp 2).",
+    "stats": {
+      "moveSpeed": 1.0,
+      "maxHp": 187,
+      "defense": 10
+    },
+    "price": 558
+  },
+  {
+    "id": "mount_t3",
+    "name": "Kim Giác Thanh Ngưu",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 3,
+    "rarity": "uncommon",
+    "icon": "🦅",
+    "iconAsset": "./assets/icons/mount_t3.svg",
+    "description": "Kim Giác Thanh Ngưu · Cảnh giới Kim Đan (Cấp 3).",
+    "stats": {
+      "moveSpeed": 1.45,
+      "maxHp": 605,
+      "defense": 33
+    },
+    "price": 1730
+  },
+  {
+    "id": "mount_t4",
+    "name": "Xích Hỏa Kỳ Lân",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 4,
+    "rarity": "uncommon",
+    "icon": "🦅",
+    "iconAsset": "./assets/icons/mount_t4.svg",
+    "description": "Xích Hỏa Kỳ Lân · Cảnh giới Nguyên Anh (Cấp 4).",
+    "stats": {
+      "moveSpeed": 1.9,
+      "maxHp": 1980,
+      "defense": 108
+    },
+    "price": 5362
+  },
+  {
+    "id": "mount_t5",
+    "name": "Lôi Dực Phi Kiếm",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 5,
+    "rarity": "rare",
+    "icon": "🦅",
+    "iconAsset": "./assets/icons/mount_t5.svg",
+    "description": "Lôi Dực Phi Kiếm · Cảnh giới Hóa Thần (Cấp 5).",
+    "stats": {
+      "moveSpeed": 2.35,
+      "maxHp": 6600,
+      "defense": 360
+    },
+    "price": 16623
+  },
+  {
+    "id": "mount_t6",
+    "name": "U Minh Băng Long",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 6,
+    "rarity": "rare",
+    "icon": "🦚",
+    "iconAsset": "./assets/icons/mount_t6.svg",
+    "description": "U Minh Băng Long · Cảnh giới Luyện Hư (Cấp 6).",
+    "stats": {
+      "moveSpeed": 2.8,
+      "maxHp": 21450,
+      "defense": 1170
+    },
+    "price": 51532
+  },
+  {
+    "id": "mount_t7",
+    "name": "Cửu Thiên Phượng Hoàng",
+    "type": "mount",
+    "slot": "mount",
+    "tier": 7,
+    "rarity": "rare",
+    "icon": "🦚",
+    "iconAsset": "./assets/icons/mount_t7.svg",
+    "description": "Cửu Thiên Phượng Hoàng · Cảnh giới Đại Thừa (Cấp 7).",
+    "stats": {
+      "moveSpeed": 3.25,
+      "maxHp": 71500,
+      "defense": 3900
+    },
+    "price": 159751
+  }
+]

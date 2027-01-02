@@ -1,0 +1,65 @@
+[
+  {
+    "tier": 1,
+    "id": "luyen_khi",
+    "name": "Luyện Khí",
+    "minLevel": 1,
+    "statMult": 1,
+    "color": "#a8e6cf",
+    "description": "Dẫn khí nhập thể, đặt nền móng tiên đồ."
+  },
+  {
+    "tier": 2,
+    "id": "truc_co",
+    "name": "Trúc Cơ",
+    "minLevel": 4,
+    "statMult": 3.4,
+    "color": "#5ce1e6",
+    "description": "Xây dựng đạo cơ, chân nguyên hóa lỏng, vượt xa phàm nhân."
+  },
+  {
+    "tier": 3,
+    "id": "kim_dan",
+    "name": "Kim Đan",
+    "minLevel": 7,
+    "statMult": 11,
+    "color": "#ffd166",
+    "description": "Kết tụ Kim Đan bất hủ, linh lực bùng nổ gấp bội."
+  },
+  {
+    "tier": 4,
+    "id": "nguyen_anh",
+    "name": "Nguyên Anh",
+    "minLevel": 10,
+    "statMult": 36,
+    "color": "#ff9f43",
+    "description": "Phá đan thành anh, thần thức bao phủ trăm dặm."
+  },
+  {
+    "tier": 5,
+    "id": "hoa_than",
+    "name": "Hóa Thần",
+    "minLevel": 13,
+    "statMult": 120,
+    "color": "#ee5253",
+    "description": "Nguyên thần dung hợp thiên địa, uy áp kinh người."
+  },
+  {
+    "tier": 6,
+    "id": "luyen_hu",
+    "name": "Luyện Hư",
+    "minLevel": 16,
+    "statMult": 390,
+    "color": "#a55eea",
+    "description": "Phá vỡ hư không, một kiếm chém tan núi sông."
+  },
+  {
+    "tier": 7,
+    "id": "dai_thua",
+    "name": "Đại Thừa",
+    "minLevel": 19,
+    "statMult": 1300,
+    "color": "#ffeaa7",
+    "description": "Đỉnh cao nhân giới, chỉ cách phi thăng tiên giới một bước."
+  }
+]
